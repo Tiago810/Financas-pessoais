@@ -63,7 +63,13 @@ PAGAMENTO_DE_FATURA = re.compile(r"\b(pagamento|pagto|pgto)( d[aeo])? (fatura|ca
 APLICACAO_AUTOMATICA = re.compile(r"\brende facil\b")
 
 
-def definir_tipo(descricao: str, valor_centavos: int) -> str:
+def e_cartao(conta: str) -> bool:
+    return conta.endswith("_cartao")
+
+
+def definir_tipo(conta: str, descricao: str, valor_centavos: int) -> str:
+    if e_cartao(conta):
+        return "despesa"  # inclusive estornos, que reduzem o gasto em vez de virar receita
     texto = simplificar(descricao)
     if APLICACAO_AUTOMATICA.search(texto) or (valor_centavos < 0 and PAGAMENTO_DE_FATURA.search(texto)):
         return "transferencia"
@@ -75,7 +81,7 @@ def encontrar_pares(novas: Iterable[Transacao], todas: Iterable[Transacao]) -> l
 
     É só um palpite: duas pessoas podem ter movimentado o mesmo valor. Quem decide é o usuário.
     """
-    livres = {t.id: t for t in todas if t.conta != "manual" and t.tipo != "transferencia"}
+    livres = {t.id: t for t in todas if t.conta != "manual" and not e_cartao(t.conta) and t.tipo != "transferencia"}
     pares = []
     for nova in novas:
         if nova.id not in livres:

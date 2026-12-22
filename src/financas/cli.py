@@ -7,6 +7,7 @@ import sys
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import date, timedelta
+from getpass import getpass
 from pathlib import Path
 
 from financas import banco
@@ -22,10 +23,15 @@ from financas.conversao import (
 from financas.importacao import ArquivoJaImportado, Preparo, gravar, preparar
 from financas.importadores import ErroDeLeitura
 from financas.inspecao import inspecionar
-from financas.regras import Transacao, encontrar_pares, resumir
+from financas.regras import Transacao, e_cartao, encontrar_pares, resumir
 
 PLURAL = {"receita": "receitas", "despesa": "despesas", "transferencia": "transferências"}
-CONTAS = {"bb_conta": "Banco do Brasil (conta)", "mp_conta": "Mercado Pago (conta)"}
+CONTAS = {
+    "bb_conta": "Banco do Brasil (conta)",
+    "bb_cartao": "Banco do Brasil (cartão)",
+    "mp_conta": "Mercado Pago (conta)",
+    "mp_cartao": "Mercado Pago (cartão)",
+}
 
 
 # --- Perguntas: repetem até receber uma resposta válida ---
@@ -207,7 +213,7 @@ def importar(conexao: sqlite3.Connection, arquivos: list[Path]) -> bool:
     for caminho in arquivos:
         print(f"\n{caminho.name}")
         try:
-            preparo = preparar(conexao, caminho)
+            preparo = preparar(conexao, caminho, pedir_senha=getpass)
         except ArquivoJaImportado:
             print("Este arquivo já foi importado.")
         except OSError as erro:
@@ -229,8 +235,11 @@ def confirmar_importacao(conexao: sqlite3.Connection, preparo: Preparo) -> None:
     print(f"Período: {formatar_data(i.data_inicial)} a {formatar_data(i.data_final)}")
     print(f"Entradas: {formatar_centavos(sum(v for v in valores if v > 0))}")
     print(f"Saídas: {formatar_centavos(sum(v for v in valores if v < 0))}")
+    if preparo.extrato.mes_referencia:
+        print(f"Entra no balanço de {preparo.extrato.mes_referencia}, mês do vencimento da fatura.")
     if preparo.extrato.conferido:
-        print("Conferência: a soma confere com os saldos do arquivo.")
+        origem = "o total da fatura" if e_cartao(i.conta) else "os saldos do arquivo"
+        print(f"Conferência: a soma confere com {origem}.")
     else:
         print("Conferência: o arquivo não informa saldos. Compare os totais com o app do banco.")
     if preparo.repetidas:
@@ -279,7 +288,7 @@ def caminho_do_banco() -> Path:
 def principal(argumentos: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="financas", description="Sem comando, abre o menu.")
     comandos = parser.add_subparsers(dest="comando", title="comandos")
-    comando = comandos.add_parser("importar", help="importa extratos em CSV")
+    comando = comandos.add_parser("importar", help="importa extratos em CSV e faturas em PDF")
     comando.add_argument("arquivos", nargs="+", type=Path)
     comando = comandos.add_parser("inspecionar", help="mostra a estrutura de um arquivo, sem revelar os dados")
     comando.add_argument("arquivo", type=Path)
@@ -287,7 +296,7 @@ def principal(argumentos: list[str] | None = None) -> None:
 
     if opcoes.comando == "inspecionar":
         try:
-            print(inspecionar(opcoes.arquivo))
+            print(inspecionar(opcoes.arquivo, pedir_senha=getpass))
         except (ErroDeLeitura, OSError) as erro:
             sys.exit(f"Não foi possível ler {opcoes.arquivo}: {erro}")
         return

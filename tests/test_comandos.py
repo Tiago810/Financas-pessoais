@@ -77,13 +77,23 @@ def test_formato_desconhecido_indica_o_inspecionar(app, tmp_path):
     assert "financas inspecionar" in app.executar(argumentos=("importar", str(arquivo))).stderr
 
 
-def test_pdf_ainda_nao_e_aceito(app, tmp_path):
+def test_pdf_corrompido_mostra_o_erro(app, tmp_path):
     arquivo = tmp_path / "fatura.pdf"
     arquivo.write_bytes(b"%PDF-1.7 conteudo")
     for comando in ("importar", "inspecionar"):
         r = app.executar(argumentos=(comando, str(arquivo)))
         assert r.returncode == 1
-        assert "PDF ainda não" in r.stderr
+        assert "não foi possível abrir o PDF" in r.stderr
+        assert "Traceback" not in r.stderr
+
+
+def test_importar_fatura(app):
+    r = app.executar("s", argumentos=("importar", str(EXEMPLOS / "bb_cartao.pdf")))
+    assert r.returncode == 0, r.stderr
+    assert "Banco do Brasil (cartão)" in r.stdout
+    assert "Entra no balanço de 2026-11" in r.stdout
+    assert "confere com o total da fatura" in r.stdout
+    assert tipos(app) == ["despesa"] * 5
 
 
 def test_inspecionar_nao_cria_o_banco(app):

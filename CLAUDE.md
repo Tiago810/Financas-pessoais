@@ -28,6 +28,7 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 - Use `pathlib` para caminhos e informe a codificação ao abrir arquivos.
 - Tela em `cli.py`, cálculo em `regras.py`, SQL só em `banco.py`, texto em `conversao.py`.
 - Banco novo: um módulo em `importadores/`, com `reconhece` e `ler`, e um exemplo fictício em `exemplos/`.
+- Faturas fictícias em PDF são geradas por `uv run python tests/faturas.py`.
 - SQL sempre com parâmetros (`?`); nunca monte SQL com texto digitado.
 - Nomes e mensagens em português.
 
