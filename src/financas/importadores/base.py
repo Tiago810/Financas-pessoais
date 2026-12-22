@@ -3,8 +3,9 @@
 import csv
 import io
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from typing import Self
 
 
 class ErroDeLeitura(Exception):
@@ -19,6 +20,10 @@ class Lancamento:
     documento: str = ""
     parcela: int | None = None
     total_parcelas: int | None = None
+    pagamento: bool = False  # pagamento da fatura anterior: não é gasto nem receita
+
+    def com_sinal_trocado(self) -> Self:
+        return replace(self, valor_centavos=-self.valor_centavos)
 
 
 @dataclass(frozen=True)
@@ -32,7 +37,7 @@ class Extrato:
 
     @property
     def total_lido(self) -> int:
-        return sum(x.valor_centavos for x in self.lancamentos)
+        return sum(x.valor_centavos for x in self.lancamentos if not x.pagamento)
 
     @property
     def conferido(self) -> bool:

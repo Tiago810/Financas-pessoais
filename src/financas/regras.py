@@ -76,12 +76,21 @@ def definir_tipo(conta: str, descricao: str, valor_centavos: int) -> str:
     return "receita" if valor_centavos > 0 else "despesa"
 
 
+def _pode_formar_par(t: Transacao) -> bool:
+    if t.conta == "manual":
+        return False
+    if e_cartao(t.conta):
+        # Pix no crédito e pagamento de fatura movem dinheiro; compras não.
+        return t.tipo == "transferencia" or simplificar(t.descricao).startswith("pix")
+    return t.tipo != "transferencia"
+
+
 def encontrar_pares(novas: Iterable[Transacao], todas: Iterable[Transacao]) -> list[tuple[Transacao, Transacao]]:
     """Mesmo valor saindo de uma conta e entrando em outra, com até um dia de diferença.
 
     É só um palpite: duas pessoas podem ter movimentado o mesmo valor. Quem decide é o usuário.
     """
-    livres = {t.id: t for t in todas if t.conta != "manual" and not e_cartao(t.conta) and t.tipo != "transferencia"}
+    livres = {t.id: t for t in todas if _pode_formar_par(t)}
     pares = []
     for nova in novas:
         if nova.id not in livres:
@@ -91,9 +100,11 @@ def encontrar_pares(novas: Iterable[Transacao], todas: Iterable[Transacao]) -> l
             if t.conta != nova.conta
             and t.valor_centavos == -nova.valor_centavos
             and abs((t.data - nova.data).days) <= 1
+            and not (t.tipo == nova.tipo == "transferencia")  # as duas já estão resolvidas
         ]
         if candidatas:
-            par = min(candidatas, key=lambda t: abs((t.data - nova.data).days))
+            # Prefere a conta corrente: no Pix no crédito, o dinheiro passa por ela.
+            par = min(candidatas, key=lambda t: (e_cartao(t.conta), abs((t.data - nova.data).days)))
             pares.append((nova, par))
             del livres[nova.id], livres[par.id]
     return pares

@@ -230,11 +230,15 @@ def importar(conexao: sqlite3.Connection, arquivos: list[Path]) -> bool:
 
 def confirmar_importacao(conexao: sqlite3.Connection, preparo: Preparo) -> None:
     i = preparo.importacao
-    valores = [x.valor_centavos for x in preparo.extrato.lancamentos]
+    valores = [x.valor_centavos for x in preparo.extrato.lancamentos if not x.pagamento]
+    pagamentos = sum(x.valor_centavos for x in preparo.extrato.lancamentos if x.pagamento)
+    entradas, saidas = ("Estornos e descontos", "Compras e encargos") if e_cartao(i.conta) else ("Entradas", "Saídas")
     print(f"Conta: {CONTAS[i.conta]}")
     print(f"Período: {formatar_data(i.data_inicial)} a {formatar_data(i.data_final)}")
-    print(f"Entradas: {formatar_centavos(sum(v for v in valores if v > 0))}")
-    print(f"Saídas: {formatar_centavos(sum(v for v in valores if v < 0))}")
+    print(f"{entradas}: {formatar_centavos(sum(v for v in valores if v > 0))}")
+    print(f"{saidas}: {formatar_centavos(sum(v for v in valores if v < 0))}")
+    if pagamentos:
+        print(f"Pagamentos da fatura anterior: {formatar_centavos(pagamentos)} (entram como transferência)")
     if preparo.extrato.mes_referencia:
         print(f"Entra no balanço de {preparo.extrato.mes_referencia}, mês do vencimento da fatura.")
     if preparo.extrato.conferido:
@@ -269,10 +273,10 @@ def confirmar_transferencias(conexao: sqlite3.Connection, gravadas: list[Transac
     datas = [t.data for t in gravadas]
     vizinhas = banco.listar_importadas(conexao, None, min(datas) - um_dia, max(datas) + um_dia)
     for par in encontrar_pares(gravadas, vizinhas):
-        print("\nParece o mesmo dinheiro mudando de conta:")
+        print("\nParece o mesmo dinheiro passando de um lugar para outro:")
         for t in par:
             print(f"  {CONTAS[t.conta]}: {formatar_data(t.data)}  {t.descricao}: {formatar_centavos(t.valor_centavos)}")
-        if confirmar("É uma transferência entre suas contas?"):
+        if confirmar("É uma transferência entre suas contas e cartões?"):
             for t in par:
                 banco.atualizar(conexao, replace(t, tipo="transferencia"))
 

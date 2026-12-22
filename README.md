@@ -69,7 +69,9 @@ uv run financas inspecionar arquivo
 
 Esse comando troca letras por `X` e números por `9`. Confira a saída antes de compartilhar.
 
-> Os formatos ainda não foram validados com arquivos reais. Se a soma não bater com o total declarado, o app recusa o arquivo.
+Quando um Pix sai do cartão ou paga outra fatura, o mesmo dinheiro aparece em mais de um arquivo. O app encontra esses pares e pergunta, para o gasto não ser contado duas vezes. Por isso, importe o extrato e as faturas do mesmo período.
+
+> **Validado com arquivo real:** extrato da conta do Banco do Brasil. As faturas seguem a estrutura das reais, mas a importação ainda não foi confirmada. O extrato da conta do Mercado Pago não foi validado. Se a soma não bater com o total declarado, o app recusa o arquivo.
 
 ## Testes
 

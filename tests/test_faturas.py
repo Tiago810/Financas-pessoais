@@ -10,11 +10,18 @@ from financas.importacao import gravar, preparar
 from financas.importadores import ErroDeLeitura, ler_arquivo
 from financas.importadores.base import deduzir_data
 from financas.inspecao import inspecionar
-from financas.regras import encontrar_pares, resumir
+from financas.regras import Transacao, encontrar_pares, resumir
 
 
 def resumo(extrato):
-    return [(x.data, x.descricao, x.valor_centavos, x.parcela, x.total_parcelas) for x in extrato.lancamentos]
+    return [
+        (x.data, x.descricao, x.valor_centavos, x.parcela, x.total_parcelas)
+        for x in extrato.lancamentos if not x.pagamento
+    ]
+
+
+def pagamentos(extrato):
+    return [(x.data, x.descricao, x.valor_centavos) for x in extrato.lancamentos if x.pagamento]
 
 
 @pytest.fixture
@@ -30,23 +37,56 @@ def test_fatura_do_banco_do_brasil():
     extrato = ler_arquivo(EXEMPLOS / "bb_cartao.pdf")
     assert (extrato.conta, extrato.mes_referencia, extrato.conferido) == ("bb_cartao", "2026-11", True)
     assert resumo(extrato) == [
+        (date(2026, 11, 11), "DESC DIFERENC ANUI.", 1800, 8, 12),  # anuidade: data da cobrança
         (date(2026, 10, 16), "LANCHE EXEMPLO FLORIANOPOLIS", -1900, None, None),
+        (date(2026, 10, 20), "PIX - FULANO DE TAL", -5000, None, None),
         (date(2026, 11, 11), "ANUIDADE DIFERENCIADA", -1800, 8, 12),  # data da cobrança, não da contratação
         (date(2026, 8, 20), "LOJA EXEMPLO FLORIANOPOL", -9998, 3, 3),
         (date(2025, 12, 15), "MOVEIS EXEMPLO SAO JOSE", -10998, 11, 12),
         (date(2026, 11, 3), "LOJA EXEMPLO ESTORNO", 1000, None, None),
     ]
+    assert pagamentos(extrato) == [(date(2026, 10, 26), "PGTO. QR CODE PIX 4700", 10000)]
 
 
 def test_fatura_do_mercado_pago():
     extrato = ler_arquivo(EXEMPLOS / "mp_cartao.pdf")
     assert (extrato.conta, extrato.mes_referencia, extrato.conferido) == ("mp_cartao", "2026-12", True)
     assert resumo(extrato) == [
+        (date(2026, 11, 3), "Ajuste de valor cobrado", 100, None, None),  # crédito, segundo o resumo
+        (date(2026, 11, 3), "Ajuste de valor cobrado", 100, None, None),
+        (date(2026, 11, 4), "IOF do rotativo", -100, None, None),
+        (date(2026, 11, 4), "Juros de mora", -200, None, None),
+        (date(2026, 11, 4), "Multa por atraso", -200, None, None),
+        (date(2026, 11, 4), "Juros do rotativo", -1250, None, None),
         (date(2026, 11, 2), "LOJA*EXEMPLO", -4000, None, None),
         (date(2025, 10, 9), "CELULAR EXEMPLO", -3000, 14, 18),
-        (date(2026, 11, 27), "CURSO EXEMPLO", -3000, 1, 12),
         (date(2026, 11, 28), "Estorno LOJA*EXEMPLO", 500, None, None),
+        (date(2026, 11, 27), "CURSO EXEMPLO", -3000, 1, 12),
+        (date(2026, 11, 27), "SERVICO EXEMPLO", -3500, None, None),
     ]
+    assert pagamentos(extrato) == [(date(2026, 11, 3), "Pagamento da fatura de novembro/2026", 5000)]
+
+
+def test_mp_descobre_pelo_resumo_se_o_ajuste_e_cobranca(tmp_path):
+    """O texto não diz se o ajuste soma ou desconta. Os totais do resumo dizem."""
+    paginas = trocar(trocar(MP, "R$ 3,00", "R$ 5,00"), "R$ 52,00", "R$ 50,00")
+    extrato = ler_arquivo(gerar(tmp_path / "x.pdf", paginas))
+    assert [v for _, d, v, *_ in resumo(extrato) if d.startswith("Ajuste")] == [-100, -100]
+
+
+@pytest.mark.parametrize(
+    ("antes", "depois", "erro"),
+    [
+        ("R$ 65,00", "R$ 66,00", "uma das seções"),
+        ("R$ 130,00", "R$ 131,00", "consumos"),
+        ("R$ 12,50", "R$ 13,50", "uma das seções|encargos"),
+        ("R$ 52,00", "R$ 53,00", "encargos"),
+    ],
+)
+def test_mp_diz_qual_conferencia_falhou(tmp_path, antes, depois, erro):
+    paginas = trocar(MP, antes, depois) if antes != "R$ 12,50" else [trocar(MP[:1], antes, depois)[0], *MP[1:]]
+    with pytest.raises(ErroDeLeitura, match=erro):
+        ler_arquivo(gerar(tmp_path / "x.pdf", paginas))
 
 
 @pytest.mark.parametrize(("paginas", "valor"), [(BB, "R$ 19,00"), (MP, "R$ 40,00")])
@@ -56,19 +96,19 @@ def test_recusa_fatura_que_nao_fecha(tmp_path, paginas, valor):
         ler_arquivo(caminho)
 
 
-@pytest.mark.parametrize(("paginas", "antes"), [(BB, "Total da Fatura"), (MP, "Total")])
+@pytest.mark.parametrize(("paginas", "antes"), [(BB, "Total da Fatura"), (MP, "Consumos de")])
 def test_recusa_fatura_sem_total(tmp_path, paginas, antes):
     """Sem o total não há como saber se alguma compra ficou de fora."""
     caminho = gerar(tmp_path / "x.pdf", trocar(paginas, antes, "Xxxxx"))
-    with pytest.raises(ErroDeLeitura, match="total"):
+    with pytest.raises(ErroDeLeitura, match="total|totais"):
         ler_arquivo(caminho)
 
 
 def test_bb_com_saldo_anterior_nao_pago_por_inteiro(tmp_path):
-    paginas = trocar(trocar(BB, "R$ -100,00", "R$ -60,00"), "R$ 236,96", "R$ 276,96")
+    paginas = trocar(trocar(BB, "R$ -100,00", "R$ -60,00"), "R$ 268,96", "R$ 308,96")
     extrato = ler_arquivo(gerar(tmp_path / "x.pdf", paginas))
     assert extrato.conferido
-    assert extrato.total_lido == -23696
+    assert extrato.total_lido == -26896
 
 
 def test_boleto_do_mercado_pago_explica_o_que_fazer(tmp_path):
@@ -86,6 +126,25 @@ def test_pdf_corrompido(tmp_path):
     caminho.write_bytes(b"%PDF-1.7 conteudo")
     with pytest.raises(ErroDeLeitura):
         ler_arquivo(caminho)
+
+
+def test_mp_fatura_so_com_encargos(tmp_path):
+    capa = trocar(MP[:1], "R$ 130,00", "R$ 0,00")
+    extrato = ler_arquivo(gerar(tmp_path / "x.pdf", [*capa, MP[1][:10], MP[3]]))
+    assert len(resumo(extrato)) == 6
+
+
+def test_mp_secao_de_compras_sem_total(tmp_path):
+    sem_total = [MP[0], MP[1], MP[2][:-1], MP[3]]
+    with pytest.raises(ErroDeLeitura, match="terminou sem o total"):
+        ler_arquivo(gerar(tmp_path / "x.pdf", sem_total))
+
+
+def test_linhas_de_valor_zero_sao_ignoradas(tmp_path):
+    bb = trocar(trocar(BB, "R$ 18,00", "R$ 0,00"), "R$ -18,00", "R$ 0,00")
+    assert len(resumo(ler_arquivo(gerar(tmp_path / "bb.pdf", bb)))) == 5
+    mp = trocar(trocar(MP, "R$ 35,00", "R$ 0,00"), "R$ 130,00", "R$ 95,00")
+    assert len(resumo(ler_arquivo(gerar(tmp_path / "mp.pdf", mp)))) == 10
 
 
 # --- Datas sem ano ---
@@ -109,7 +168,7 @@ def test_deduz_o_ano(dia, mes, parcela, esperada):
 def test_pede_a_senha_ate_acertar(tmp_path):
     caminho = gerar(tmp_path / "x.pdf", MP, senha="12345")
     respostas = iter(["errada", "12345"])
-    assert len(ler_arquivo(caminho, pedir_senha=lambda _: next(respostas)).lancamentos) == 4
+    assert len(ler_arquivo(caminho, pedir_senha=lambda _: next(respostas)).lancamentos) == 12
 
 
 def test_senha_em_branco_desiste(tmp_path):
@@ -125,11 +184,11 @@ def test_sem_ter_como_perguntar_a_senha(tmp_path):
 
 # --- Importação ---
 
-def test_cartao_so_gera_despesas_no_mes_do_vencimento(conexao):
+def test_cartao_gera_despesas_no_mes_do_vencimento(conexao):
     gravadas = gravar(conexao, preparar(conexao, EXEMPLOS / "bb_cartao.pdf"))
-    assert {t.tipo for t in gravadas} == {"despesa"}
-    assert len(banco.listar(conexao, "2026-11")) == 5
-    assert resumir(gravadas).despesas == 23696  # o estorno já está descontado
+    assert [t.descricao for t in gravadas if t.tipo != "despesa"] == ["PGTO. QR CODE PIX 4700"]
+    assert len(banco.listar(conexao, "2026-11", "despesa")) == 7
+    assert resumir(gravadas).despesas == 26896  # o estorno já está descontado
 
 
 def test_parcela_seguinte_nao_e_repetida_nem_suspeita(conexao, tmp_path):
@@ -146,7 +205,7 @@ def test_parcela_seguinte_nao_e_repetida_nem_suspeita(conexao, tmp_path):
 def test_mesma_fatura_em_outro_pdf_nao_duplica(conexao, tmp_path):
     gravar(conexao, preparar(conexao, EXEMPLOS / "mp_cartao.pdf"))
     preparo = preparar(conexao, gerar(tmp_path / "x.pdf", [*MP, [[(40, "página extra")]]]))
-    assert (len(preparo.novas), len(preparo.repetidas), len(preparo.suspeitas)) == (0, 4, 0)
+    assert (len(preparo.novas), len(preparo.repetidas), len(preparo.suspeitas)) == (0, 12, 0)
 
 
 def test_compra_no_cartao_nao_forma_par_com_a_conta(conexao, tmp_path):
@@ -162,12 +221,71 @@ def test_compra_no_cartao_nao_forma_par_com_a_conta(conexao, tmp_path):
     assert encontrar_pares(novas, todas) == []
 
 
+def extrato_bb(tmp_path, *linhas):
+    """Extrato da conta do BB com linhas (data, lançamento, detalhes, valor, tipo)."""
+    corpo = [f'"{d}","{lanc}","{det}","{n}","{v}","{t}"' for n, (d, lanc, det, v, t) in enumerate(linhas)]
+    caminho = tmp_path / "bb.csv"
+    cabecalho = '"Data","Lançamento","Detalhes","N° documento","Valor","Tipo Lançamento"'
+    caminho.write_text("\n".join([cabecalho, *corpo]) + "\n", encoding="cp1252")
+    return caminho
+
+
+PIX_NO_CREDITO = [
+    ("20/10/2026", "Recebimento Pix Cartão", "FULANO DE TAL", "50,00", "Entrada"),
+    ("20/10/2026", "Pix - Enviado", "FULANO DE TAL", "-50,00", "Saída"),
+]
+
+
+@pytest.mark.parametrize("fatura_primeiro", [True, False])
+def test_pix_no_credito_nao_conta_duas_vezes(conexao, tmp_path, fatura_primeiro):
+    """O cartão deposita na conta e a conta envia o Pix: o gasto é um só."""
+    arquivos = [EXEMPLOS / "bb_cartao.pdf", extrato_bb(tmp_path, *PIX_NO_CREDITO)]
+    if not fatura_primeiro:
+        arquivos.reverse()
+    gravar(conexao, preparar(conexao, arquivos[0]))
+    novas = gravar(conexao, preparar(conexao, arquivos[1]))
+    todas = banco.listar_importadas(conexao, None, date(2026, 10, 1), date(2026, 11, 30))
+    pares = [{(t.conta, t.valor_centavos) for t in par} for par in encontrar_pares(novas, todas)]
+    assert pares == [{("bb_cartao", -5000), ("bb_conta", 5000)}]
+
+
+def movimento(id_, conta, centavos, descricao, tipo):
+    return Transacao(conta, date(2026, 11, 3), "2026-11", descricao, centavos, tipo, id=id_)
+
+
+def test_pix_no_credito_prefere_a_conta_corrente():
+    """Pix no crédito para pagar outro cartão: o dinheiro passou pela conta."""
+    pix = movimento(1, "bb_cartao", -5000, "PIX - MERCADO PAGO", "despesa")
+    fatura = movimento(2, "mp_cartao", 5000, "Pagamento da fatura", "transferencia")
+    entrada = movimento(3, "bb_conta", 5000, "Recebimento Pix Cartão", "receita")
+    saida = movimento(4, "bb_conta", -5000, "Pix - Enviado", "despesa")
+    todas = [pix, fatura, entrada, saida]
+    assert encontrar_pares(todas, todas) == [(pix, entrada), (fatura, saida)]
+
+
+def test_nao_pergunta_de_novo_sobre_o_que_ja_e_transferencia():
+    pix = movimento(1, "bb_cartao", -5000, "PIX - MERCADO PAGO", "transferencia")
+    fatura = movimento(2, "mp_cartao", 5000, "Pagamento da fatura", "transferencia")
+    assert encontrar_pares([fatura], [pix, fatura]) == []
+
+
+def test_pix_da_conta_que_paga_a_fatura_de_outro_cartao(conexao, tmp_path):
+    gravar(conexao, preparar(conexao, EXEMPLOS / "mp_cartao.pdf"))
+    csv = extrato_bb(tmp_path, ("02/11/2026", "Pix - Enviado", "MERCADO PAGO", "-50,00", "Saída"))
+    novas = gravar(conexao, preparar(conexao, csv))
+    todas = banco.listar_importadas(conexao, None, date(2026, 11, 1), date(2026, 11, 30))
+    pares = encontrar_pares(novas, todas)
+    assert [(a.descricao, b.descricao) for a, b in pares] == [
+        ("Pix - Enviado - MERCADO PAGO", "Pagamento da fatura de novembro/2026")
+    ]
+
+
 # --- Inspeção ---
 
 @pytest.mark.parametrize("nome", ["bb_cartao.pdf", "mp_cartao.pdf"])
 def test_inspecionar_fatura_nao_revela_dados(nome):
     conteudo = inspecionar(EXEMPLOS / nome).split("Conteúdo")[1]
-    for segredo in ("EXEMPLO", "LANCHE", "CELULAR", "FLORIANOPOLIS", "2026", "19,00", "4700"):
+    for segredo in ("EXEMPLO", "FULANO", "1234", "LANCHE", "CELULAR", "FLORIANOPOLIS", "2026", "19,00", "4700"):
         assert segredo not in conteudo
 
 

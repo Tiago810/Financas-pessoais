@@ -93,7 +93,9 @@ def test_importar_fatura(app):
     assert "Banco do Brasil (cartão)" in r.stdout
     assert "Entra no balanço de 2026-11" in r.stdout
     assert "confere com o total da fatura" in r.stdout
-    assert tipos(app) == ["despesa"] * 5
+    assert "Pagamentos da fatura anterior: R$ 100,00" in r.stdout
+    assert tipos(app).count("despesa") == 7
+    assert tipos(app).count("transferencia") == 1
 
 
 def test_inspecionar_nao_cria_o_banco(app):
