@@ -44,18 +44,14 @@ uv run pytest
 
 A cada pull request, os testes também rodam no macOS e no Windows pelo GitHub Actions.
 
-## Limitações conhecidas
+## Como digitar valores
 
-- Letras ou números fora das opções do menu podem encerrar ou travar o programa.
-- Use ponto nos centavos: `Mercado,187.50`. A vírgula separa o nome do valor.
-- O balanço só aparece se o mês tiver receitas **e** despesas.
-
-A correção é a próxima etapa.
+`1000`, `2500,75`, `2.500,75` e `187.50` são aceitos. Um ponto seguido de três dígitos é separador de milhar: `2.500` vale dois mil e quinhentos.
 
 ## Próximas etapas
 
 1. ~~Ambiente, testes e documentação~~
-2. Corrigir os erros conhecidos
+2. ~~Corrigir os erros conhecidos~~
 3. Reorganizar o código e o banco de dados
 4. Importar extratos e faturas do Banco do Brasil e do Mercado Pago
 5. Categorias e análise exploratória
