@@ -1,0 +1,34 @@
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# O workflow só precisa ler o código
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: ${{ matrix.sistema }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # se um sistema falhar, o outro termina mesmo assim
+      matrix:
+        sistema: [macos-latest, windows-latest]
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      # --locked: falha se o uv.lock estiver desatualizado
+      - name: Instalar as dependências
+        run: uv sync --locked
+
+      - name: Rodar os testes
+        run: uv run --locked pytest -v

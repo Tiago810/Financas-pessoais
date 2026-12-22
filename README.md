@@ -1,86 +1,72 @@
 # Finanças Pessoais
 
-Sistema simples de controle financeiro desenvolvido em Python.
+Controle financeiro pessoal no terminal, em Python e SQLite.
 
-O programa permite registrar receitas e despesas mensais, calcular o saldo atual e salvar os dados em arquivos JSON para utilização futura.
+Comecei este projeto para praticar programação sem usar IA. Agora ele também serve para treinar desenvolvimento com o Claude: especificar, revisar e testar cada mudança. O objetivo final é importar extratos bancários e usar os dados em análise exploratória e machine learning.
 
-## Funcionalidades
+## O que já funciona
 
-- Exibir balanço financeiro completo
-- Adicionar receitas
-- Alterar receitas existentes
-- Remover receitas
-- Adicionar despesas
-- Alterar despesas existentes
-- Remover despesas
-- Salvar dados em arquivo JSON
-- Carregar dados de arquivos já existentes
+- Registrar, alterar e excluir receitas e despesas por mês
+- Exibir o balanço do mês
+- Guardar os dados em um banco SQLite local
 
-## Tecnologias Utilizadas
+## Como executar
 
-- Python 3
-- JSON
-- Manipulação de arquivos
-- Módulos personalizados
+Você precisa do [Git](https://git-scm.com) e do [uv](https://docs.astral.sh/uv/), que instala a versão certa do Python e as dependências.
 
-## Estrutura do Projeto
+**1. Instale o uv** e abra um novo terminal:
 
-```
-Financas-pessoais/
-│
-├── financas_pessoais.py
-├── funcoes.py
-├── .gitignore
-└── 2026-06.json
+```bash
+# macOS e Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-## Como Executar
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
 
-Clone o repositório:
+**2. Baixe e rode o projeto** (os comandos são iguais em todos os sistemas):
 
 ```bash
 git clone https://github.com/Tiago810/Financas-pessoais.git
-```
-
-Entre na pasta do projeto:
-
-```bash
 cd Financas-pessoais
+uv run financas_pessoais.py
 ```
 
-Execute o programa:
+O app pede um nome para o banco de dados e o mês, no formato `AAAA-MM`. O banco é criado na pasta em que você executou o comando.
+
+## Testes
 
 ```bash
-python financas_pessoais.py
+uv run pytest
 ```
 
-## Exemplo de Uso
+A cada pull request, os testes também rodam no macOS e no Windows pelo GitHub Actions.
 
-Receitas:
+## Limitações conhecidas
 
-- Salário: R$ 2500,00
+- Letras ou números fora das opções do menu podem encerrar ou travar o programa.
+- Use ponto nos centavos: `Mercado,187.50`. A vírgula separa o nome do valor.
+- O balanço só aparece se o mês tiver receitas **e** despesas.
 
-Despesas:
+A correção é a próxima etapa.
 
-- Aluguel: R$ 1000,00
+## Próximas etapas
 
-Saldo:
+1. ~~Ambiente, testes e documentação~~
+2. Corrigir os erros conhecidos
+3. Reorganizar o código e o banco de dados
+4. Importar extratos e faturas do Banco do Brasil e do Mercado Pago
+5. Categorias e análise exploratória
+6. Machine learning para sugerir categorias
 
-- R$ 1500,00
+Detalhes no [documento de design](docs/superpowers/specs/2026-12-22-importacao-e-analise-design.md).
 
-## Objetivo
+## Privacidade
 
-Este projeto foi desenvolvido para praticar:
-
-- Estruturas de dados
-- Funções
-- Modularização
-- Manipulação de arquivos
-- Persistência de dados com JSON
-- Organização de projetos Python
+Os dados ficam só no seu computador. O Git ignora bancos de dados, extratos e faturas, exceto os arquivos fictícios em `exemplos/`.
 
 ## Autor
 
-Tiago Campos
-
-Estudante de Ciência de Dados - UFSC
+Tiago Campos, estudante de Ciência de Dados na UFSC

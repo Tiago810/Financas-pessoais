@@ -1,0 +1,5 @@
+# Mesma quebra de linha (LF) no macOS e no Windows
+* text=auto eol=lf
+
+# Extratos fictícios: o Git não altera nenhum byte
+exemplos/** -text

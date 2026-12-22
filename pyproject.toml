@@ -1,0 +1,16 @@
+[project]
+name = "financas-pessoais"
+version = "0.1.0"
+description = "Controle financeiro pessoal com importação de extratos e análise de dados"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
