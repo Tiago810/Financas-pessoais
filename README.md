@@ -55,7 +55,7 @@ uv run financas
 uv run pytest
 ```
 
-A cada pull request, os testes também rodam no macOS e no Windows pelo GitHub Actions.
+A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No macOS, eles rodam antes de cada commit, no computador de desenvolvimento.
 
 ## Como digitar valores
 

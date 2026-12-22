@@ -102,7 +102,7 @@ Python 3.12+, `uv`, `pytest`, `pdfplumber` para PDF, Pandas para análise e `sci
 - Dados reais ficam em `FinancasPessoais/`, na pasta do usuário, **fora do repositório**.
 - O `.gitignore` bloqueia `.db`, `.csv`, `.pdf`, `.ofx` e `.xlsx`, exceto em `exemplos/`.
 - Notebooks são versionados sem resultados.
-- Caminhos com `pathlib` e codificação explícita. Testes no GitHub Actions em macOS e Windows.
+- Caminhos com `pathlib` e codificação explícita. Testes no GitHub Actions em Windows; no macOS, rodam localmente antes de cada commit, porque faltam máquinas macOS no GitHub (dez/2026).
 - No Lenovo: clonar, `uv sync` e rodar. Os mesmos comandos nos dois sistemas.
 
 ## Análise e ML

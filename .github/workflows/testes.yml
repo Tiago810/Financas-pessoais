@@ -17,8 +17,8 @@ jobs:
     strategy:
       fail-fast: false # se um sistema falhar, o outro termina mesmo assim
       matrix:
-        sistema: [macos-latest, windows-latest]
-
+        sistema: [windows-latest]
+        
     steps:
       - name: Baixar o código
         uses: actions/checkout@v7
