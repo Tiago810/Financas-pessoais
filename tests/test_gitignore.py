@@ -15,6 +15,7 @@ REAIS = [
     "Fatura.PDF",
     "conta.ofx",
     "conta.xlsx",
+    "notebooks/analise.ipynb",
     "dados/2026/extrato.csv",
 ]
 EXEMPLOS = ["exemplos/extrato.csv", "exemplos/mp/fatura.pdf"]

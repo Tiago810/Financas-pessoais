@@ -29,6 +29,8 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 - Tela em `cli.py`, cálculo em `regras.py`, SQL só em `banco.py`, texto em `conversao.py`.
 - Banco novo: um módulo em `importadores/`, com `reconhece` e `ler`, e um exemplo fictício em `exemplos/`.
 - Faturas fictícias em PDF são geradas por `uv run python tests/faturas.py`.
+- Notebooks são `.py` com células `# %%`, nunca `.ipynb`: o resultado não pode ir para o Git.
+- Contas da análise em `analise.py`, com teste; gráficos em `graficos.py`.
 - SQL sempre com parâmetros (`?`); nunca monte SQL com texto digitado.
 - Nomes e mensagens em português.
 
@@ -40,6 +42,7 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 - Se o total do arquivo não bater, não grave nada.
 - A descrição que veio do banco nunca é alterada.
 - Reimportar um arquivo não pode duplicar lançamentos.
+- Só categorias escolhidas pela pessoa (origem `manual`) servem de exemplo; as automáticas, nunca.
 
 ## Nunca
 

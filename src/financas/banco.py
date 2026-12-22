@@ -1,5 +1,6 @@
 """Gravação e leitura no SQLite. É o único módulo que conhece SQL."""
 
+import os
 import sqlite3
 from collections.abc import Iterable
 from dataclasses import replace
@@ -48,6 +49,12 @@ COLUNAS = (
     "conta, data, mes_referencia, descricao_original, valor_centavos, tipo, categoria, "
     "categoria_origem, parcela, total_parcelas, importacao_id, chave"
 )
+
+
+def caminho_padrao() -> Path:
+    """Fica fora do projeto, para dados reais nunca chegarem perto do Git."""
+    pasta = os.environ.get("FINANCAS_PASTA")
+    return (Path(pasta) if pasta else Path.home() / "FinancasPessoais") / "financas.db"
 
 
 def abrir(caminho: Path) -> sqlite3.Connection:
@@ -152,4 +159,29 @@ def listar_importadas(conexao: sqlite3.Connection, conta: str | None, inicio: da
         """,
         {"conta": conta, "inicio": inicio.isoformat(), "fim": fim.isoformat()},
     )
+    return [_da_linha(linha) for linha in linhas]
+
+
+def listar_sem_categoria(conexao: sqlite3.Connection) -> list[Transacao]:
+    linhas = conexao.execute(
+        f"SELECT id, {COLUNAS} FROM transacoes WHERE categoria IS NULL AND tipo <> 'transferencia' ORDER BY data, id"
+    )
+    return [_da_linha(linha) for linha in linhas]
+
+
+def listar_categorizadas_a_mao(conexao: sqlite3.Connection) -> list[Transacao]:
+    linhas = conexao.execute(f"SELECT id, {COLUNAS} FROM transacoes WHERE categoria_origem = 'manual' ORDER BY id")
+    return [_da_linha(linha) for linha in linhas]
+
+
+def definir_categoria(conexao: sqlite3.Connection, ids: Iterable[int], categoria: str, origem: str) -> None:
+    with conexao:
+        conexao.executemany(
+            "UPDATE transacoes SET categoria = ?, categoria_origem = ? WHERE id = ?",
+            [(categoria, origem, id_) for id_ in ids],
+        )
+
+
+def listar_todas(conexao: sqlite3.Connection) -> list[Transacao]:
+    linhas = conexao.execute(f"SELECT id, {COLUNAS} FROM transacoes ORDER BY data, id")
     return [_da_linha(linha) for linha in linhas]

@@ -30,13 +30,13 @@ def test_dados_continuam_apos_reabrir(app):
 
 def test_altera_lancamento(app):
     app.usar(*SALARIO)
-    app.usar("2", "2", "1", "Bolsa", "700,50", "10/07/2026")
+    app.usar("2", "2", "1", "Bolsa", "700,50", "10/07/2026", "")
     assert app.linhas() == [("receita", "Bolsa", 70050, "2026-07-10", "2026-07")]
 
 
 def test_alterar_valor_de_despesa_continua_sendo_saida(app):
     app.usar(*ALUGUEL)
-    app.usar("3", "2", "1", "", "1200", "")
+    app.usar("3", "2", "1", "", "1200", "", "")
     assert app.linhas() == [("despesa", "Aluguel", -120000, "2026-06-10", "2026-06")]
 
 
@@ -135,7 +135,7 @@ def test_data_em_outro_mes_vai_para_o_mes_dela(app):
 
 def test_alterar_com_enter_mantem_o_que_ja_existe(app):
     app.usar(*SALARIO)
-    app.usar("2", "2", "1", "", "", "")
+    app.usar("2", "2", "1", "", "", "", "")
     assert app.linhas() == [LINHA_SALARIO]
 
 
@@ -144,7 +144,7 @@ def test_alterar_estorno_do_cartao_mantem_a_fatura_e_o_sinal(app):
     conexao = banco.abrir(app.banco)
     banco.inserir(conexao, Transacao("mp_cartao", date(2026, 5, 20), "2026-06", "Estorno", 3000, "despesa"))
     conexao.close()
-    app.usar("3", "2", "1", "", "35", "21/05/2026")
+    app.usar("3", "2", "1", "", "35", "21/05/2026", "")
     assert app.linhas() == [("despesa", "Estorno", 3500, "2026-05-21", "2026-06")]
 
 

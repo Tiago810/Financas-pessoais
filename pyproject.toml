@@ -12,6 +12,11 @@ dependencies = [
 financas = "financas.cli:main"
 
 [dependency-groups]
+analise = [
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+]
 dev = [
     "pytest>=8",
     "reportlab>=5.2.0",
@@ -23,6 +28,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/financas"]
+
+[tool.uv]
+default-groups = ["dev", "analise"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

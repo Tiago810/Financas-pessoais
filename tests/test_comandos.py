@@ -109,7 +109,7 @@ def test_inspecionar_nao_cria_o_banco(app):
 def test_alterar_importado_preserva_a_descricao_do_banco(app):
     app.executar("s", argumentos=("importar", MP_NOVO))
     # mês 2026-07 > despesas > alterar > id 2 > valor > data (sem perguntar a descrição)
-    r = app.executar("2026-07", "3", "2", "2", "1.200,00", "", "6")
+    r = app.executar("2026-07", "3", "2", "2", "1.200,00", "", "", "6")
     assert r.returncode == 0, r.stderr
     assert "Programa encerrado." not in r.stdout
     assert ("despesa", "MERCADO EXEMPLO", -120000, "2026-07-03", "2026-07") in app.linhas()
