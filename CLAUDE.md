@@ -13,11 +13,13 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 ## Forma de trabalho
 
 - Responda em português do Brasil, de forma direta.
-- Explique a lógica e as alternativas antes de escrever código.
-- Uma branch e um PR por etapa; uma tarefa por vez.
+- O Claude decide sobre o projeto e altera os arquivos sem pedir permissão a cada passo.
+- Ao entregar, explique o que mudou, por quê e as decisões tomadas.
+- Uma branch e um PR por etapa.
 - Correção de bug começa por um teste que falha.
 - Diga o que foi testado e o que não foi.
-- Commit, push e merge são do Tiago.
+- O Claude não faz commit, push nem merge: entrega os comandos prontos.
+- Tiago aprova executando o commit; se reprovar, explica o motivo na conversa.
 
 ## Regras do código
 
@@ -42,4 +44,4 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 
 ## Regras do Tiago
 
-- Autonimia do projeto é do Claude, pedir ao Tiago só o que não conseguir sozinho, ou que for expecificado em outra regra.
+- Autonomia do projeto é do Claude; pedir ao Tiago só o que não conseguir fazer sozinho ou o que for especificado em outra regra.
