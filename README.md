@@ -59,7 +59,16 @@ uv run financas
 uv run financas importar extrato.csv fatura.pdf
 ```
 
-Dá para passar vários arquivos de uma vez. O app mostra um resumo e só grava depois da sua confirmação. Para experimentar, use os arquivos fictícios de `exemplos/`.
+Dá para passar vários arquivos ou uma pasta inteira, com as subpastas:
+
+```bash
+uv run financas verificar PASTA        # testa a leitura, sem gravar nada
+uv run financas importar --sim PASTA   # não pergunta quando a soma confere
+```
+
+O relatório do `verificar` não mostra nomes nem valores dos lançamentos, só os nomes dos arquivos. Ele também aponta meses faltando e arquivos repetidos.
+
+O app mostra um resumo e só grava depois da sua confirmação. Para experimentar, use os arquivos fictícios de `exemplos/`.
 
 Se o PDF tiver senha, o app pergunta e não a guarda. As compras do cartão entram no mês de vencimento da fatura.
 
@@ -71,7 +80,7 @@ uv run financas inspecionar arquivo
 
 Esse comando troca letras por `X` e números por `9`. Confira a saída antes de compartilhar.
 
-Quando um Pix sai do cartão ou paga outra fatura, o mesmo dinheiro aparece em mais de um arquivo. O app encontra esses pares e pergunta, para o gasto não ser contado duas vezes. Por isso, importe o extrato e as faturas do mesmo período.
+Quando um Pix sai do cartão ou paga outra fatura, o mesmo dinheiro aparece em mais de um arquivo. O app encontra esses pares e pergunta, para o gasto não ser contado duas vezes. Por isso, importe o extrato e as faturas do mesmo período. Se você interromper a importação, retome essas perguntas com `uv run financas transferencias`.
 
 > **Validados com arquivos reais:** extrato da conta do Banco do Brasil e faturas dos dois cartões. O extrato da conta do Mercado Pago ainda não. Se a soma não bater com o total declarado, o app recusa o arquivo.
 
@@ -117,6 +126,7 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 | `graficos.py` | Gráficos da análise |
 | `demonstracao.py` | Gerar dados fictícios para a análise |
 | `importadores/` | Ler o arquivo de cada banco |
+| `arquivos.py` | Pastas, senhas e verificação sem gravar |
 | `importacao.py` | Separar o que é novo, repetido ou suspeito |
 | `inspecao.py` | Mostrar a estrutura de um arquivo sem revelar os dados |
 

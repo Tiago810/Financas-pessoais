@@ -63,7 +63,7 @@ def _resumir_pdf(linhas: list[str]) -> list[str]:
     return resumo
 
 
-def _esconder(texto: str) -> str:
+def esconder(texto: str) -> str:
     return "".join("9" if c.isnumeric() else "X" if c.isalpha() else c for c in texto)
 
 
@@ -71,12 +71,12 @@ def _esconder_campo(campo: str) -> str:
     conteudo = campo.strip().strip('"').strip()
     if simplificar(conteudo) in CAMPOS_CSV or NOME_DE_COLUNA.fullmatch(conteudo):
         return campo
-    return _esconder(campo)
+    return esconder(campo)
 
 
 def _esconder_linha_pdf(linha: str) -> str:
     resultado, fim = [], 0
     for trecho in TRECHOS_PDF.finditer(linha):
-        resultado += [_esconder(linha[fim:trecho.start()]), trecho[0]]
+        resultado += [esconder(linha[fim:trecho.start()]), trecho[0]]
         fim = trecho.end()
-    return "".join([*resultado, _esconder(linha[fim:])])
+    return "".join([*resultado, esconder(linha[fim:])])

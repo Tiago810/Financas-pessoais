@@ -8,6 +8,7 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 
 - App: `uv run financas`; para testar, defina `FINANCAS_PASTA` com uma pasta temporária
 - Importar: `uv run financas importar exemplos/bb_conta.csv`
+- Verificar arquivos sem gravar: `uv run financas verificar exemplos`
 - Testes: `uv run pytest`
 - Nova dependência: `uv add <pacote>`; de desenvolvimento, `uv add --dev <pacote>`
 
@@ -26,7 +27,7 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 
 - Python 3.12+; precisa funcionar no macOS e no Windows.
 - Use `pathlib` para caminhos e informe a codificação ao abrir arquivos.
-- Tela em `cli.py`, cálculo em `regras.py`, SQL só em `banco.py`, texto em `conversao.py`.
+- Tela em `cli.py` e `cli_importacao.py`, cálculo em `regras.py`, SQL só em `banco.py`, texto em `conversao.py`.
 - Banco novo: um módulo em `importadores/`, com `reconhece` e `ler`, e um exemplo fictício em `exemplos/`.
 - Faturas fictícias em PDF são geradas por `uv run python tests/faturas.py`.
 - Notebooks são `.py` com células `# %%`, nunca `.ipynb`: o resultado não pode ir para o Git.
