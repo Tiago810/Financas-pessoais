@@ -89,6 +89,8 @@ Financas-pessoais/
 │   ├── regras.py               tipos, duplicatas, conferência
 │   ├── banco.py                SQLite
 │   ├── categorias.py           regras de categoria
+│   ├── importacao.py           novas, repetidas e suspeitas
+│   ├── inspecao.py             estrutura do arquivo, sem os dados
 │   └── importadores/           um arquivo por formato
 ├── exemplos/                   extratos fictícios
 ├── notebooks/                  análise e ML
