@@ -66,7 +66,7 @@ def test_aceita_opcao_valida_depois_de_uma_invalida(app):
 
 
 def test_letra_no_submenu_pede_de_novo(app):
-    assert "Opção inválida" in app.usar("2", "abc", "4")
+    assert "Opção inválida" in app.usar("2", "abc", "5")
 
 
 def test_id_invalido_pede_de_novo(app):
@@ -94,6 +94,26 @@ def test_balanco_so_com_despesa(app):
 def test_centavos_somam_sem_erro_de_arredondamento(app):
     centavos = ("2", "1", "Troco", "0,10", "1")
     assert "Balanço final: R$ 0,30" in app.usar(*centavos * 3, "1")
+
+
+def test_marcar_como_transferencia_tira_do_balanco(app):
+    app.usar(*SALARIO, *ALUGUEL)
+    saida = app.usar("3", "4", "2", "1")
+    assert "Balanço final: R$ 2.500,00" in saida
+    assert "Transferências (não entram no balanço)" in saida
+
+
+def test_desfazer_transferencia_volta_ao_tipo_pelo_sinal(app):
+    app.usar(*SALARIO, *ALUGUEL)
+    app.usar("2", "4", "1", "3", "4", "2")
+    app.usar("4", "1", "1", "4", "1", "2")
+    assert app.linhas() == [LINHA_SALARIO, LINHA_ALUGUEL]
+
+
+def test_excluir_transferencia(app):
+    app.usar(*ALUGUEL)
+    app.usar("3", "4", "1", "4", "2", "1")
+    assert app.linhas() == []
 
 
 # --- Dados digitados ---
@@ -130,16 +150,16 @@ def test_alterar_estorno_do_cartao_mantem_a_fatura_e_o_sinal(app):
 
 def test_mes_sem_zero_e_o_mesmo_mes(app):
     app.usar(*SALARIO)
-    assert "Balanço final: R$ 2.500,00" in app.executar("2026-6", "1", "5").stdout
+    assert "Balanço final: R$ 2.500,00" in app.executar("2026-6", "1", "6").stdout
 
 
 def test_trocar_de_mes(app):
-    app.usar("4", "2026-7", *SALARIO)
+    app.usar("5", "2026-7", *SALARIO)
     assert app.linhas() == [("receita", "Salário", 250000, "2026-07-05", "2026-07")]
 
 
 def test_enter_no_mes_usa_o_mes_atual(app):
-    r = app.executar("", "5")
+    r = app.executar("", "6")
     assert r.returncode == 0, r.stderr
     assert "Mês inválido" not in r.stdout
     assert "Programa encerrado." not in r.stdout
@@ -159,7 +179,7 @@ def test_erro_do_banco_volta_ao_menu(app, monkeypatch, capsys):
     """Simula o banco mudar com o app aberto, por exemplo pelo DBeaver."""
     from financas import cli
 
-    respostas = iter(["2026-06", "1", "5"])
+    respostas = iter(["2026-06", "1", "6"])
 
     def digitar(_mensagem=""):
         resposta = next(respostas)
@@ -171,7 +191,7 @@ def test_erro_do_banco_volta_ao_menu(app, monkeypatch, capsys):
 
     monkeypatch.setenv("FINANCAS_PASTA", str(app.pasta))
     monkeypatch.setattr("builtins.input", digitar)
-    cli.principal()
+    cli.principal([])
 
     assert "Erro no banco de dados" in capsys.readouterr().out
 

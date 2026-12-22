@@ -1,10 +1,12 @@
 """Gravação e leitura no SQLite. É o único módulo que conhece SQL."""
 
 import sqlite3
+from collections.abc import Iterable
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from financas.regras import Transacao
+from financas.regras import Importacao, Transacao
 
 VERSAO = 1  # aumenta quando a estrutura das tabelas mudar
 
@@ -81,11 +83,36 @@ def _da_linha(linha: tuple) -> Transacao:
 
 def inserir(conexao: sqlite3.Connection, transacao: Transacao) -> int:
     with conexao:
-        cursor = conexao.execute(
-            f"INSERT INTO transacoes ({COLUNAS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            _para_linha(transacao),
-        )
-    return cursor.lastrowid
+        return _inserir(conexao, transacao)
+
+
+def _inserir(conexao: sqlite3.Connection, transacao: Transacao) -> int:
+    return conexao.execute(
+        f"INSERT INTO transacoes ({COLUNAS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        _para_linha(transacao),
+    ).lastrowid
+
+
+def importar(conexao: sqlite3.Connection, i: Importacao, transacoes: Iterable[Transacao]) -> list[Transacao]:
+    """Registra o arquivo e grava as transações, tudo ou nada. Devolve-as com id."""
+    with conexao:
+        importacao_id = conexao.execute(
+            """
+            INSERT INTO importacoes (
+                arquivo, hash, conta, data_inicial, data_final, total_declarado_centavos, total_lido_centavos
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                i.arquivo, i.hash, i.conta, i.data_inicial.isoformat(), i.data_final.isoformat(),
+                i.total_declarado_centavos, i.total_lido_centavos,
+            ),
+        ).lastrowid
+        gravadas = [replace(t, importacao_id=importacao_id) for t in transacoes]
+        return [replace(t, id=_inserir(conexao, t)) for t in gravadas]
+
+
+def arquivo_ja_importado(conexao: sqlite3.Connection, hash_: str) -> bool:
+    return conexao.execute("SELECT 1 FROM importacoes WHERE hash = ?", (hash_,)).fetchone() is not None
 
 
 def atualizar(conexao: sqlite3.Connection, transacao: Transacao) -> None:
@@ -109,5 +136,20 @@ def listar(conexao: sqlite3.Connection, mes: str, tipo: str | None = None) -> li
         ORDER BY data, id
         """,
         {"mes": mes, "tipo": tipo},
+    )
+    return [_da_linha(linha) for linha in linhas]
+
+
+def listar_importadas(conexao: sqlite3.Connection, conta: str | None, inicio: date, fim: date) -> list[Transacao]:
+    """Transações vindas de arquivos no período, de uma conta ou de todas (None)."""
+    linhas = conexao.execute(
+        f"""
+        SELECT id, {COLUNAS} FROM transacoes
+        WHERE importacao_id IS NOT NULL
+          AND (:conta IS NULL OR conta = :conta)
+          AND data BETWEEN :inicio AND :fim
+        ORDER BY data, id
+        """,
+        {"conta": conta, "inicio": inicio.isoformat(), "fim": fim.isoformat()},
     )
     return [_da_linha(linha) for linha in linhas]

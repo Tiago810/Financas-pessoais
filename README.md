@@ -8,6 +8,8 @@ Comecei este projeto para praticar programação sem usar IA. Agora ele também 
 
 - Registrar, alterar e excluir receitas e despesas por mês
 - Exibir o balanço do mês
+- Importar extratos em CSV da conta do Banco do Brasil e do Mercado Pago, sem duplicar
+- Separar transferências entre contas próprias e pagamentos de fatura, que não são gastos
 - Guardar os dados em um banco SQLite local
 
 ## Como executar
@@ -49,6 +51,24 @@ $env:FINANCAS_PASTA = "$env:TEMP\financas-teste"
 uv run financas
 ```
 
+## Importar extratos
+
+```bash
+uv run financas importar extrato.csv
+```
+
+Dá para passar vários arquivos de uma vez. O app mostra um resumo e só grava depois da sua confirmação. Para experimentar, use os extratos fictícios de `exemplos/`.
+
+Se o arquivo não for reconhecido, veja a estrutura dele:
+
+```bash
+uv run financas inspecionar extrato.csv
+```
+
+Esse comando troca letras por `X` e números por `9`. Confira a saída antes de compartilhar.
+
+> Os formatos ainda não foram validados com extratos reais. As faturas dos cartões em PDF são a próxima parte; até lá, compras no cartão não aparecem no balanço.
+
 ## Testes
 
 ```bash
@@ -69,6 +89,9 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 | `regras.py` | O que é uma transação e como calcular o balanço |
 | `banco.py` | Gravar e ler no SQLite |
 | `conversao.py` | Transformar texto em centavos, datas e meses, e vice-versa |
+| `importadores/` | Ler o arquivo de cada banco |
+| `importacao.py` | Separar o que é novo, repetido ou suspeito |
+| `inspecao.py` | Mostrar a estrutura de um arquivo sem revelar os dados |
 
 ## Próximas etapas
 

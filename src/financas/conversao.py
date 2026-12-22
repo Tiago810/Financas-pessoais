@@ -4,6 +4,7 @@ Toda função `converter_*` levanta ValueError quando o texto não serve.
 """
 
 import re
+import unicodedata
 from datetime import date, datetime
 
 # 2500 | 2.500 | 2.500,75 | 2500,75 (formato brasileiro)
@@ -17,15 +18,36 @@ LIMITE_CENTAVOS = 100_000_000_000  # R$ 1 bilhão: acima disso, é erro de digit
 def converter_centavos(texto: str) -> int:
     """Lê o valor sem passar por float, que não representa centavos com exatidão."""
     limpo = texto.strip().removeprefix("R$").strip()
-    partes = VALOR_BR.fullmatch(limpo) or VALOR_PONTO.fullmatch(limpo)
+    centavos = _centavos(VALOR_BR.fullmatch(limpo) or VALOR_PONTO.fullmatch(limpo), texto)
+    if not 0 < centavos < LIMITE_CENTAVOS:
+        raise ValueError(f"valor fora do limite: {texto!r}")
+    return centavos
+
+
+def _centavos(partes: re.Match | None, texto: str) -> int:
     if not partes:
         raise ValueError(f"valor inválido: {texto!r}")
     inteiro = partes["inteiro"].replace(".", "")
     decimal = (partes["decimal"] or "").ljust(2, "0")  # "5" em "187.5" são 50 centavos
-    centavos = int(inteiro + decimal)
-    if not 0 < centavos < LIMITE_CENTAVOS:
-        raise ValueError(f"valor fora do limite: {texto!r}")
-    return centavos
+    return int(inteiro + decimal)
+
+
+def _separar_sinal(texto: str) -> tuple[int, str]:
+    """Aceita o sinal antes ou depois do R$: '-R$ 10,00' e 'R$ -10,00'."""
+    limpo = re.sub(r"R\$|\s", "", texto)
+    return (-1, limpo[1:]) if limpo.startswith("-") else (1, limpo.removeprefix("+"))
+
+
+def converter_centavos_com_sinal(texto: str) -> int:
+    """Valores de arquivos em formato brasileiro: '-1.234,56'. Aceita zero."""
+    sinal, limpo = _separar_sinal(texto)
+    return sinal * _centavos(VALOR_BR.fullmatch(limpo), texto)
+
+
+def converter_decimal_com_ponto(texto: str) -> int:
+    """Valores de arquivos com ponto decimal: '-1234.56'. Aceita zero."""
+    sinal, limpo = _separar_sinal(texto)
+    return sinal * _centavos(re.fullmatch(r"(?P<inteiro>\d+)(?:\.(?P<decimal>\d{1,2}))?", limpo), texto)
 
 
 def formatar_centavos(centavos: int) -> str:
@@ -54,6 +76,12 @@ def converter_data(texto: str, mes: str) -> date:
 
 def formatar_data(data: date) -> str:
     return f"{data.day:02}/{data.month:02}/{data.year:04}"
+
+
+def simplificar(texto: str) -> str:
+    """Minúsculas, sem acentos e com espaços simples, para comparar textos."""
+    sem_acentos = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+    return " ".join(sem_acentos.casefold().split())
 
 
 def converter_texto(texto: str) -> str:

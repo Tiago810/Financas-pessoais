@@ -16,9 +16,9 @@ class App:
         self.pasta = pasta  # vazia a cada teste: um não interfere no outro
         self.banco = pasta / "financas.db"
 
-    def executar(self, *entradas: str) -> subprocess.CompletedProcess:
+    def executar(self, *entradas: str, argumentos: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
         return subprocess.run(
-            [sys.executable, "-m", "financas"],
+            [sys.executable, "-m", "financas", *argumentos],
             input="".join(f"{e}\n" for e in entradas),
             # PYTHONUTF8 deixa os acentos iguais no macOS e no Windows
             env={**os.environ, "PYTHONUTF8": "1", "FINANCAS_PASTA": str(self.pasta)},
@@ -29,9 +29,9 @@ class App:
 
     def usar(self, *entradas: str) -> str:
         """Abre o app em junho de 2026, envia as entradas e encerra."""
-        r = self.executar("2026-06", *entradas, "5")
+        r = self.executar("2026-06", *entradas, "6")
         assert r.returncode == 0, r.stderr
-        # Se as entradas acabarem antes da opção 5, o app ficou preso em alguma pergunta.
+        # Se as entradas acabarem antes da opção 6, o app ficou preso em alguma pergunta.
         assert "Programa encerrado." not in r.stdout, r.stdout
         return r.stdout
 
