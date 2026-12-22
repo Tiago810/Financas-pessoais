@@ -90,6 +90,8 @@ Financas-pessoais/
 │   ├── banco.py                SQLite
 │   ├── perguntas.py            perguntas no terminal
 │   ├── categorias.py           regras prontas e aprendizado com as escolhas
+│   ├── cli_importacao.py       telas da importação
+│   ├── arquivos.py             pastas, senhas e verificação
 │   ├── importacao.py           novas, repetidas e suspeitas
 │   ├── inspecao.py             estrutura do arquivo, sem os dados
 │   ├── analise.py, graficos.py  cálculos e gráficos da análise

@@ -4,19 +4,19 @@ import argparse
 import sqlite3
 import sys
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date
 from getpass import getpass
 from pathlib import Path
 
 from financas import banco
+from financas.arquivos import Senhas, encontrar_arquivos, verificar
 from financas.categorias import agrupar_pendentes, categorizar, somar_despesas
 from financas.conversao import converter_mes, formatar_centavos, formatar_data, mes_da_data
-from financas.importacao import ArquivoJaImportado, Preparo, gravar, preparar
+from financas.cli_importacao import confirmar_transferencias, descrever, importar
 from financas.importadores import ErroDeLeitura
 from financas.inspecao import inspecionar
 from financas.perguntas import (
     Encerrar,
-    confirmar,
     exibir_categorias,
     exibir_menu,
     perguntar,
@@ -26,24 +26,12 @@ from financas.perguntas import (
     perguntar_opcao,
     perguntar_valor,
 )
-from financas.regras import Transacao, e_cartao, encontrar_pares, resumir
+from financas.regras import Transacao, resumir
 
 PLURAL = {"receita": "receitas", "despesa": "despesas", "transferencia": "transferências"}
-CONTAS = {
-    "bb_conta": "Banco do Brasil (conta)",
-    "bb_cartao": "Banco do Brasil (cartão)",
-    "mp_conta": "Mercado Pago (conta)",
-    "mp_cartao": "Mercado Pago (cartão)",
-}
 
 
 # --- Lançamentos ---
-
-def descrever(t: Transacao) -> str:
-    # Na lista de despesas, o sinal negativo seria redundante.
-    valor = -t.valor_centavos if t.tipo == "despesa" else t.valor_centavos
-    return f"{formatar_data(t.data)}  {t.descricao}: {formatar_centavos(valor)}"
-
 
 def adicionar(conexao: sqlite3.Connection, tipo: str, mes: str) -> None:
     descricao = perguntar_descricao("\nDigite a descrição: ")
@@ -164,85 +152,6 @@ def exibir_balanco(conexao: sqlite3.Connection, mes: str) -> None:
             print(descrever(t))
 
 
-# --- Importação ---
-
-def importar(conexao: sqlite3.Connection, arquivos: list[Path]) -> bool:
-    """Importa um arquivo por vez. Devolve False se algum não pôde ser lido."""
-    sem_erros = True
-    for caminho in arquivos:
-        print(f"\n{caminho.name}")
-        try:
-            preparo = preparar(conexao, caminho, pedir_senha=getpass)
-        except ArquivoJaImportado:
-            print("Este arquivo já foi importado.")
-        except OSError as erro:
-            sem_erros = False
-            print(f"Não foi possível abrir {caminho}: {erro}", file=sys.stderr)
-        except ErroDeLeitura as erro:
-            sem_erros = False
-            print(f"Não foi possível importar {caminho}: {erro}", file=sys.stderr)
-            print(f'Para ver a estrutura do arquivo: uv run financas inspecionar "{caminho}"', file=sys.stderr)
-        else:
-            confirmar_importacao(conexao, preparo)
-    return sem_erros
-
-
-def confirmar_importacao(conexao: sqlite3.Connection, preparo: Preparo) -> None:
-    i = preparo.importacao
-    valores = [x.valor_centavos for x in preparo.extrato.lancamentos if not x.pagamento]
-    pagamentos = sum(x.valor_centavos for x in preparo.extrato.lancamentos if x.pagamento)
-    entradas, saidas = ("Estornos e descontos", "Compras e encargos") if e_cartao(i.conta) else ("Entradas", "Saídas")
-    print(f"Conta: {CONTAS[i.conta]}")
-    print(f"Período: {formatar_data(i.data_inicial)} a {formatar_data(i.data_final)}")
-    print(f"{entradas}: {formatar_centavos(sum(v for v in valores if v > 0))}")
-    print(f"{saidas}: {formatar_centavos(sum(v for v in valores if v < 0))}")
-    if pagamentos:
-        print(f"Pagamentos da fatura anterior: {formatar_centavos(pagamentos)} (entram como transferência)")
-    if preparo.extrato.mes_referencia:
-        print(f"Entra no balanço de {preparo.extrato.mes_referencia}, mês do vencimento da fatura.")
-    if preparo.extrato.conferido:
-        origem = "o total da fatura" if e_cartao(i.conta) else "os saldos do arquivo"
-        print(f"Conferência: a soma confere com {origem}.")
-    else:
-        print("Conferência: o arquivo não informa saldos. Compare os totais com o app do banco.")
-    if preparo.repetidas:
-        print(f"Já importados antes: {len(preparo.repetidas)}")
-
-    incluir_suspeitas = False
-    if preparo.suspeitas:
-        print("\nEstes podem já estar no banco, com outra descrição:")
-        for t in preparo.suspeitas:
-            print(f"  {descrever(t)}")
-        incluir_suspeitas = confirmar("Importar estes também?")
-
-    quantidade = len(preparo.novas) + (len(preparo.suspeitas) if incluir_suspeitas else 0)
-    if quantidade == 0:
-        print("Nada novo para importar.")
-        return
-    if not confirmar(f"\nImportar {quantidade} lançamentos?"):
-        print("Importação cancelada.")
-        return
-    gravadas = gravar(conexao, preparo, incluir_suspeitas)
-    print(f"{len(gravadas)} lançamentos importados.")
-    confirmar_transferencias(conexao, gravadas)
-    print(f"\n{categorizar(conexao)} lançamentos categorizados automaticamente.")
-    if pendentes := banco.listar_sem_categoria(conexao):
-        print(f"{len(pendentes)} sem categoria. Para completar: uv run financas categorizar")
-
-
-def confirmar_transferencias(conexao: sqlite3.Connection, gravadas: list[Transacao]) -> None:
-    um_dia = timedelta(days=1)
-    datas = [t.data for t in gravadas]
-    vizinhas = banco.listar_importadas(conexao, None, min(datas) - um_dia, max(datas) + um_dia)
-    for par in encontrar_pares(gravadas, vizinhas):
-        print("\nParece o mesmo dinheiro passando de um lugar para outro:")
-        for t in par:
-            print(f"  {CONTAS[t.conta]}: {formatar_data(t.data)}  {t.descricao}: {formatar_centavos(t.valor_centavos)}")
-        if confirmar("É uma transferência entre suas contas e cartões?"):
-            for t in par:
-                banco.atualizar(conexao, replace(t, tipo="transferencia"))
-
-
 # --- Categorias ---
 
 def completar_categorias(conexao: sqlite3.Connection) -> None:
@@ -274,9 +183,13 @@ def principal(argumentos: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="financas", description="Sem comando, abre o menu.")
     comandos = parser.add_subparsers(dest="comando", title="comandos")
     comando = comandos.add_parser("importar", help="importa extratos em CSV e faturas em PDF")
-    comando.add_argument("arquivos", nargs="+", type=Path)
+    comando.add_argument("arquivos", nargs="+", type=Path, help="arquivos ou pastas")
+    comando.add_argument("--sim", action="store_true", help="não pergunta sobre arquivos em que a soma confere")
+    comando = comandos.add_parser("verificar", help="testa a leitura dos arquivos, sem gravar nem mostrar dados")
+    comando.add_argument("arquivos", nargs="+", type=Path, help="arquivos ou pastas")
     comando = comandos.add_parser("inspecionar", help="mostra a estrutura de um arquivo, sem revelar os dados")
     comando.add_argument("arquivo", type=Path)
+    comandos.add_parser("transferencias", help="procura o mesmo dinheiro em contas diferentes")
     comandos.add_parser("categorizar", help="completa as categorias que faltam")
     opcoes = parser.parse_args(argumentos)
 
@@ -287,6 +200,20 @@ def principal(argumentos: list[str] | None = None) -> None:
             sys.exit(f"Não foi possível ler {opcoes.arquivo}: {erro}")
         return
 
+    arquivos: list[Path] = []
+    if opcoes.comando in ("importar", "verificar"):
+        arquivos, ignorados = encontrar_arquivos(opcoes.arquivos)
+        if not arquivos:
+            sys.exit("Nenhum arquivo CSV ou PDF encontrado.")
+        if ignorados:
+            quantos = "1 ignorado" if len(ignorados) == 1 else f"{len(ignorados)} ignorados"
+            print(f"{quantos} por não ser CSV nem PDF: {', '.join(x.name for x in ignorados)}\n")
+    senhas = Senhas(getpass)
+    if opcoes.comando == "verificar":
+        if not verificar(arquivos, senhas, avisar=lambda linha: print(linha, flush=True)):
+            sys.exit(1)
+        return
+
     caminho = banco.caminho_padrao()
     try:
         conexao = banco.abrir(caminho)
@@ -294,8 +221,11 @@ def principal(argumentos: list[str] | None = None) -> None:
         sys.exit(f"Não foi possível abrir {caminho}: {erro}")
     try:
         if opcoes.comando == "importar":
-            if not importar(conexao, opcoes.arquivos):
+            if not importar(conexao, arquivos, senhas, sem_perguntar=opcoes.sim):
                 sys.exit(1)
+        elif opcoes.comando == "transferencias":
+            if not confirmar_transferencias(conexao, banco.listar_todas(conexao)):
+                print("Nenhuma transferência pendente.")
         elif opcoes.comando == "categorizar":
             completar_categorias(conexao)
         else:
