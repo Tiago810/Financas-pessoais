@@ -31,10 +31,23 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 ```bash
 git clone https://github.com/Tiago810/Financas-pessoais.git
 cd Financas-pessoais
-uv run financas_pessoais.py
+uv run financas
 ```
 
-O app pede um nome para o banco de dados e o mês, no formato `AAAA-MM`. O banco é criado na pasta em que você executou o comando.
+O app pede o mês, no formato `AAAA-MM`. Os dados ficam em `FinancasPessoais/financas.db`, na sua pasta de usuário, fora do projeto.
+
+Para experimentar sem mexer nos seus dados, use outra pasta:
+
+```bash
+# macOS e Linux
+FINANCAS_PASTA=/tmp/financas-teste uv run financas
+```
+
+```powershell
+# Windows (PowerShell); vale até fechar o terminal
+$env:FINANCAS_PASTA = "$env:TEMP\financas-teste"
+uv run financas
+```
 
 ## Testes
 
@@ -42,17 +55,26 @@ O app pede um nome para o banco de dados e o mês, no formato `AAAA-MM`. O banco
 uv run pytest
 ```
 
-A cada pull request, os testes também rodam no macOS e no Windows pelo GitHub Actions.
+A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No macOS, eles rodam antes de cada commit, no computador de desenvolvimento.
 
 ## Como digitar valores
 
 `1000`, `2500,75`, `2.500,75` e `187.50` são aceitos. Um ponto seguido de três dígitos é separador de milhar: `2.500` vale dois mil e quinhentos.
 
+## Como o código está dividido
+
+| Arquivo em `src/financas/` | Responsabilidade |
+|---|---|
+| `cli.py` | Menus e perguntas no terminal |
+| `regras.py` | O que é uma transação e como calcular o balanço |
+| `banco.py` | Gravar e ler no SQLite |
+| `conversao.py` | Transformar texto em centavos, datas e meses, e vice-versa |
+
 ## Próximas etapas
 
 1. ~~Ambiente, testes e documentação~~
 2. ~~Corrigir os erros conhecidos~~
-3. Reorganizar o código e o banco de dados
+3. ~~Reorganizar o código e o banco de dados~~
 4. Importar extratos e faturas do Banco do Brasil e do Mercado Pago
 5. Categorias e análise exploratória
 6. Machine learning para sugerir categorias
