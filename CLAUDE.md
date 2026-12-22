@@ -6,7 +6,7 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 
 ## Comandos
 
-- App: `uv run financas_pessoais.py`
+- App: `uv run financas`; para testar, defina `FINANCAS_PASTA` com uma pasta temporária
 - Testes: `uv run pytest`
 - Nova dependência: `uv add <pacote>`; de desenvolvimento, `uv add --dev <pacote>`
 
@@ -25,18 +25,21 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 
 - Python 3.12+; precisa funcionar no macOS e no Windows.
 - Use `pathlib` para caminhos e informe a codificação ao abrir arquivos.
+- Tela em `cli.py`, cálculo em `regras.py`, SQL só em `banco.py`, texto em `conversao.py`.
 - SQL sempre com parâmetros (`?`); nunca monte SQL com texto digitado.
 - Nomes e mensagens em português.
 
-## Regras dos dados (a partir da etapa 3)
+## Regras dos dados
 
-- Dinheiro em centavos, como inteiro.
+- Dinheiro em centavos, como inteiro; positivo entra, negativo sai.
+- Se a estrutura das tabelas mudar, aumente `VERSAO` em `banco.py` e escreva a migração.
 - Pagamento de fatura e Pix entre contas próprias são transferências, não despesas.
 - Se o total do arquivo não bater, não grave nada.
 - Reimportar um arquivo não pode duplicar lançamentos.
 
 ## Nunca
 
+- Abrir a pasta `FinancasPessoais/` do usuário.
 - Ler, pedir ou versionar extratos, faturas ou bancos reais. Use só dados fictícios.
 - Gravar senhas ou tokens.
 - Usar `git push --force` ou reescrever commits já enviados.

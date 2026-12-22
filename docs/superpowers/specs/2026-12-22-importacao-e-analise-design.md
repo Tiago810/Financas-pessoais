@@ -85,6 +85,7 @@ Financas-pessoais/
 ├── CLAUDE.md                   regras do projeto para o Claude
 ├── src/financas/
 │   ├── cli.py                  menus e entrada de dados
+│   ├── conversao.py            texto para centavos, datas e meses
 │   ├── regras.py               tipos, duplicatas, conferência
 │   ├── banco.py                SQLite
 │   ├── categorias.py           regras de categoria
