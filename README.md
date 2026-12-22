@@ -10,6 +10,7 @@ Comecei este projeto para praticar programação sem usar IA. Agora ele também 
 - Exibir o balanço do mês
 - Importar extratos em CSV (conta) e faturas em PDF (cartão) do Banco do Brasil e do Mercado Pago, sem duplicar
 - Separar transferências entre contas próprias e pagamentos de fatura, que não são gastos
+- Categorizar gastos e receitas, aprendendo com as suas escolhas
 - Guardar os dados em um banco SQLite local
 
 ## Como executar
@@ -71,7 +72,17 @@ Esse comando troca letras por `X` e números por `9`. Confira a saída antes de 
 
 Quando um Pix sai do cartão ou paga outra fatura, o mesmo dinheiro aparece em mais de um arquivo. O app encontra esses pares e pergunta, para o gasto não ser contado duas vezes. Por isso, importe o extrato e as faturas do mesmo período.
 
-> **Validado com arquivo real:** extrato da conta do Banco do Brasil. As faturas seguem a estrutura das reais, mas a importação ainda não foi confirmada. O extrato da conta do Mercado Pago não foi validado. Se a soma não bater com o total declarado, o app recusa o arquivo.
+> **Validados com arquivos reais:** extrato da conta do Banco do Brasil e faturas dos dois cartões. O extrato da conta do Mercado Pago ainda não. Se a soma não bater com o total declarado, o app recusa o arquivo.
+
+## Categorias
+
+O app categoriza sozinho o que reconhece, como juros, farmácias e assinaturas. Para completar o resto:
+
+```bash
+uv run financas categorizar
+```
+
+Ele pergunta uma vez por estabelecimento, do maior valor para o menor, e usa a resposta nos próximos lançamentos do mesmo lugar. Para corrigir uma categoria, use "Alterar" no menu.
 
 ## Testes
 
@@ -93,6 +104,8 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 | `regras.py` | O que é uma transação e como calcular o balanço |
 | `banco.py` | Gravar e ler no SQLite |
 | `conversao.py` | Transformar texto em centavos, datas e meses, e vice-versa |
+| `perguntas.py` | Perguntar no terminal até a resposta ser válida |
+| `categorias.py` | Regras de categoria e aprendizado com as suas escolhas |
 | `importadores/` | Ler o arquivo de cada banco |
 | `importacao.py` | Separar o que é novo, repetido ou suspeito |
 | `inspecao.py` | Mostrar a estrutura de um arquivo sem revelar os dados |
@@ -102,7 +115,7 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 1. ~~Ambiente, testes e documentação~~
 2. ~~Corrigir os erros conhecidos~~
 3. ~~Reorganizar o código e o banco de dados~~
-4. ~~Importar extratos e faturas do Banco do Brasil e do Mercado Pago~~ (falta validar com arquivos reais)
+4. ~~Importar extratos e faturas do Banco do Brasil e do Mercado Pago~~
 5. Categorias e análise exploratória
 6. Machine learning para sugerir categorias
 

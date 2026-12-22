@@ -40,6 +40,7 @@ Design e planos: `docs/superpowers/`. Leia o design antes de propor mudanças.
 - Se o total do arquivo não bater, não grave nada.
 - A descrição que veio do banco nunca é alterada.
 - Reimportar um arquivo não pode duplicar lançamentos.
+- Só categorias escolhidas pela pessoa (origem `manual`) servem de exemplo; as automáticas, nunca.
 
 ## Nunca
 

@@ -153,3 +153,23 @@ def listar_importadas(conexao: sqlite3.Connection, conta: str | None, inicio: da
         {"conta": conta, "inicio": inicio.isoformat(), "fim": fim.isoformat()},
     )
     return [_da_linha(linha) for linha in linhas]
+
+
+def listar_sem_categoria(conexao: sqlite3.Connection) -> list[Transacao]:
+    linhas = conexao.execute(
+        f"SELECT id, {COLUNAS} FROM transacoes WHERE categoria IS NULL AND tipo <> 'transferencia' ORDER BY data, id"
+    )
+    return [_da_linha(linha) for linha in linhas]
+
+
+def listar_categorizadas_a_mao(conexao: sqlite3.Connection) -> list[Transacao]:
+    linhas = conexao.execute(f"SELECT id, {COLUNAS} FROM transacoes WHERE categoria_origem = 'manual' ORDER BY id")
+    return [_da_linha(linha) for linha in linhas]
+
+
+def definir_categoria(conexao: sqlite3.Connection, ids: Iterable[int], categoria: str, origem: str) -> None:
+    with conexao:
+        conexao.executemany(
+            "UPDATE transacoes SET categoria = ?, categoria_origem = ? WHERE id = ?",
+            [(categoria, origem, id_) for id_ in ids],
+        )

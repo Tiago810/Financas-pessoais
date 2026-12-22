@@ -88,7 +88,8 @@ Financas-pessoais/
 │   ├── conversao.py            texto para centavos, datas e meses
 │   ├── regras.py               tipos, duplicatas, conferência
 │   ├── banco.py                SQLite
-│   ├── categorias.py           regras de categoria
+│   ├── perguntas.py            perguntas no terminal
+│   ├── categorias.py           regras prontas e aprendizado com as escolhas
 │   ├── importacao.py           novas, repetidas e suspeitas
 │   ├── inspecao.py             estrutura do arquivo, sem os dados
 │   └── importadores/           um arquivo por formato

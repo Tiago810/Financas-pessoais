@@ -4,25 +4,29 @@ import argparse
 import os
 import sqlite3
 import sys
-from collections.abc import Callable, Iterable
 from dataclasses import replace
 from datetime import date, timedelta
 from getpass import getpass
 from pathlib import Path
 
 from financas import banco
-from financas.conversao import (
-    converter_centavos,
-    converter_data,
-    converter_mes,
-    converter_texto,
-    formatar_centavos,
-    formatar_data,
-    mes_da_data,
-)
+from financas.categorias import agrupar_pendentes, categorizar, somar_despesas
+from financas.conversao import converter_mes, formatar_centavos, formatar_data, mes_da_data
 from financas.importacao import ArquivoJaImportado, Preparo, gravar, preparar
 from financas.importadores import ErroDeLeitura
 from financas.inspecao import inspecionar
+from financas.perguntas import (
+    Encerrar,
+    confirmar,
+    exibir_categorias,
+    exibir_menu,
+    perguntar,
+    perguntar_categoria,
+    perguntar_data,
+    perguntar_descricao,
+    perguntar_opcao,
+    perguntar_valor,
+)
 from financas.regras import Transacao, e_cartao, encontrar_pares, resumir
 
 PLURAL = {"receita": "receitas", "despesa": "despesas", "transferencia": "transferências"}
@@ -32,64 +36,6 @@ CONTAS = {
     "mp_conta": "Mercado Pago (conta)",
     "mp_cartao": "Mercado Pago (cartão)",
 }
-
-
-# --- Perguntas: repetem até receber uma resposta válida ---
-
-def perguntar[T](mensagem: str, converter: Callable[[str], T], erro: str, atual: T | None = None) -> T:
-    """Se `atual` for informado, Enter devolve esse valor."""
-    while True:
-        texto = input(mensagem)
-        if atual is not None and not texto.strip():
-            return atual
-        try:
-            return converter(texto)
-        except ValueError:
-            print(f"\n{erro}")
-
-
-def perguntar_opcao(mensagem: str, opcoes: Iterable[int], erro: str = "Opção inválida, digite novamente.") -> int:
-    def converter(texto: str) -> int:
-        opcao = int(texto)
-        if opcao not in opcoes:
-            raise ValueError("fora das opções")
-        return opcao
-    return perguntar(mensagem, converter, erro)
-
-
-def perguntar_descricao(mensagem: str, atual: str | None = None) -> str:
-    return perguntar(mensagem, converter_texto, "A descrição não pode ficar vazia.", atual)
-
-
-def perguntar_valor(mensagem: str, atual: int | None = None) -> int:
-    return perguntar(mensagem, converter_centavos, "Valor inválido. Exemplos: 1000 ou 2.500,75", atual)
-
-
-def perguntar_data(mensagem: str, mes: str, atual: date | None = None) -> date:
-    return perguntar(
-        mensagem,
-        lambda texto: converter_data(texto, mes),
-        "Data inválida. Digite só o dia (5) ou a data completa (05/06/2026).",
-        atual,
-    )
-
-
-def confirmar(mensagem: str) -> bool:
-    respostas = {"s": True, "sim": True, "n": False, "nao": False, "não": False}
-
-    def converter(texto: str) -> bool:
-        if texto.strip().lower() not in respostas:
-            raise ValueError("resposta desconhecida")
-        return respostas[texto.strip().lower()]
-    return perguntar(f"{mensagem} (s/n): ", converter, "Responda s ou n.")
-
-
-def exibir_menu(*opcoes: str) -> int:
-    print(60 * "=")
-    for numero, opcao in enumerate(opcoes, start=1):
-        print(f"{numero}) {opcao}")
-    print(60 * "=")
-    return perguntar_opcao("\nDigite a opção desejada: ", range(1, len(opcoes) + 1))
 
 
 # --- Lançamentos ---
@@ -112,6 +58,7 @@ def adicionar(conexao: sqlite3.Connection, tipo: str, mes: str) -> None:
         valor_centavos=-valor if tipo == "despesa" else valor,
         tipo=tipo,
     ))
+    categorizar(conexao)
     print(f"\nLançamento salvo em {mes_da_data(data)}.")
 
 
@@ -139,9 +86,17 @@ def alterar(conexao: sqlite3.Connection, tipo: str, mes: str) -> None:
         descricao = perguntar_descricao(f"Descrição ({t.descricao}): ", atual=t.descricao)
     valor = perguntar_valor(f"Valor ({formatar_centavos(abs(t.valor_centavos))}): ", atual=abs(t.valor_centavos))
     data = perguntar_data(f"Data ({formatar_data(t.data)}): ", mes, atual=t.data)
+    print()
+    exibir_categorias(tipo)
+    try:
+        categoria = perguntar_categoria(f"Categoria ({t.categoria or 'nenhuma'}): ", tipo, atual=t.categoria)
+    except Encerrar:
+        categoria = t.categoria
     banco.atualizar(conexao, replace(
         t,
         descricao=descricao,
+        categoria=categoria,
+        categoria_origem=t.categoria_origem if categoria == t.categoria else "manual",
         valor_centavos=valor if t.valor_centavos > 0 else -valor,
         data=data,
         # No importado, o mês é o da fatura e não acompanha a data da compra.
@@ -198,6 +153,11 @@ def exibir_balanco(conexao: sqlite3.Connection, mes: str) -> None:
                 print(descrever(t))
         print(f"\nTotal: {formatar_centavos(total)}")
     print(f"\nBalanço final: {formatar_centavos(resumo.saldo)}")
+    por_categoria = somar_despesas(transacoes)
+    if por_categoria:
+        print("\nDespesas por categoria:\n")
+        for categoria, total in por_categoria:
+            print(f"{categoria}: {formatar_centavos(total)}")
     transferencias = [t for t in transacoes if t.tipo == "transferencia"]
     if transferencias:
         print("\nTransferências (não entram no balanço):\n")
@@ -266,6 +226,9 @@ def confirmar_importacao(conexao: sqlite3.Connection, preparo: Preparo) -> None:
     gravadas = gravar(conexao, preparo, incluir_suspeitas)
     print(f"{len(gravadas)} lançamentos importados.")
     confirmar_transferencias(conexao, gravadas)
+    print(f"\n{categorizar(conexao)} lançamentos categorizados automaticamente.")
+    if pendentes := banco.listar_sem_categoria(conexao):
+        print(f"{len(pendentes)} sem categoria. Para completar: uv run financas categorizar")
 
 
 def confirmar_transferencias(conexao: sqlite3.Connection, gravadas: list[Transacao]) -> None:
@@ -279,6 +242,31 @@ def confirmar_transferencias(conexao: sqlite3.Connection, gravadas: list[Transac
         if confirmar("É uma transferência entre suas contas e cartões?"):
             for t in par:
                 banco.atualizar(conexao, replace(t, tipo="transferencia"))
+
+
+# --- Categorias ---
+
+def completar_categorias(conexao: sqlite3.Connection) -> None:
+    """Pergunta uma vez por estabelecimento; a resposta vale para todos os lançamentos dele."""
+    categorizar(conexao)
+    grupos = agrupar_pendentes(banco.listar_sem_categoria(conexao))
+    if grupos:
+        print("Digite o número da categoria, Enter para pular ou 0 para encerrar.")
+    for posicao, grupo in enumerate(grupos, start=1):
+        print(f"\n[{posicao}/{len(grupos)}] {grupo.tipo}: {grupo.nome}")
+        for t in grupo.transacoes[:3]:
+            print(f"  {descrever(t)}")
+        if len(grupo.transacoes) > 3:
+            print(f"  ... e mais {len(grupo.transacoes) - 3}")
+        exibir_categorias(grupo.tipo)
+        try:
+            categoria = perguntar_categoria("Categoria: ", grupo.tipo)
+        except Encerrar:
+            break
+        if categoria:
+            banco.definir_categoria(conexao, [t.id for t in grupo.transacoes], categoria, "manual")
+    pendentes = len(banco.listar_sem_categoria(conexao))
+    print(f"\n{pendentes} lançamentos sem categoria." if pendentes else "\nTudo categorizado.")
 
 
 # --- Programa ---
@@ -296,6 +284,7 @@ def principal(argumentos: list[str] | None = None) -> None:
     comando.add_argument("arquivos", nargs="+", type=Path)
     comando = comandos.add_parser("inspecionar", help="mostra a estrutura de um arquivo, sem revelar os dados")
     comando.add_argument("arquivo", type=Path)
+    comandos.add_parser("categorizar", help="completa as categorias que faltam")
     opcoes = parser.parse_args(argumentos)
 
     if opcoes.comando == "inspecionar":
@@ -314,6 +303,8 @@ def principal(argumentos: list[str] | None = None) -> None:
         if opcoes.comando == "importar":
             if not importar(conexao, opcoes.arquivos):
                 sys.exit(1)
+        elif opcoes.comando == "categorizar":
+            completar_categorias(conexao)
         else:
             usar(conexao)
     except sqlite3.Error as erro:
