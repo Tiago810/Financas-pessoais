@@ -1,7 +1,21 @@
 __pycache__/
 *.pyc
+.pytest_cache/
+.ipynb_checkpoints/
 .venv/
 venv/
 .vscode/
-*.db
+.DS_Store
 *.exe
+
+# Dados financeiros nunca entram no Git.
+# [cC] aceita maiúscula e minúscula: extrato.csv e EXTRATO.CSV
+*.[dD][bB]
+*.[cC][sS][vV]
+*.[pP][dD][fF]
+*.[oO][fF][xX]
+*.[xX][lL][sS][xX]
+
+# Exceção: arquivos fictícios usados nos testes
+!exemplos/**/*.csv
+!exemplos/**/*.pdf
