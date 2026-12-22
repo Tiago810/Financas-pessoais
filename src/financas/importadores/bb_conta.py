@@ -7,6 +7,7 @@ from financas.importadores.base import Extrato, Lancamento, Linha, converter_lin
 
 CONTA = "bb_conta"
 SEPARADOR = ","
+COLUNA_DOCUMENTO = "N° documento"  # sinal de grau (°), e não o ordinal (º)
 COLUNAS = {"Data", "Lançamento", "Detalhes", "Valor", "Tipo Lançamento"}
 
 SALDO_INICIAL = "saldo anterior"
@@ -37,7 +38,7 @@ def ler(texto: str) -> Extrato:
         descricao = " - ".join(filter(None, (linha["Lançamento"], linha["Detalhes"])))
         data = datetime.strptime(linha["Data"], "%d/%m/%Y").date()
         # O BB repete o número do documento; ele só ajuda junto com os outros campos.
-        return Lancamento(data, descricao, valor, linha.get("Nº documento", ""))
+        return Lancamento(data, descricao, valor, linha.get(COLUNA_DOCUMENTO, ""))
 
     lancamentos = converter_linhas(ler_tabela(texto, SEPARADOR, COLUNAS), converter)
     declarado = None

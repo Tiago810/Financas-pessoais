@@ -79,6 +79,17 @@ def test_bb_conta_ignora_linhas_de_saldo():
     ]
 
 
+def test_bb_conta_le_o_numero_do_documento():
+    """O arquivo real escreve "N°", com sinal de grau, e não "Nº"."""
+    documentos = [x.documento for x in ler_arquivo(EXEMPLOS / "bb_conta.csv").lancamentos]
+    assert documentos == ["101", "61001", "880", "900", "9903"]
+
+
+def test_bb_conta_aceita_saldo_negativo(tmp_path):
+    caminho = variante(tmp_path, "bb_conta.csv", ('"1.000,00"', '"-1.000,00"'), ('"1.317,10"', '"-682,90"'))
+    assert ler_arquivo(caminho).conferido
+
+
 def test_bb_conta_usa_o_tipo_quando_o_valor_vem_sem_sinal(tmp_path):
     caminho = variante(tmp_path, "bb_conta.csv", ('"-32,90"', '"32,90"'))
     assert resumo(ler_arquivo(caminho))[2][2] == -3290

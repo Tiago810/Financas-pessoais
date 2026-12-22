@@ -60,7 +60,7 @@ def _transacoes(extrato: Extrato) -> list[Transacao]:
             mes_referencia=extrato.mes_referencia or mes_da_data(x.data),
             descricao=x.descricao,
             valor_centavos=x.valor_centavos,
-            tipo=definir_tipo(extrato.conta, x.descricao, x.valor_centavos),
+            tipo="transferencia" if x.pagamento else definir_tipo(extrato.conta, x.descricao, x.valor_centavos),
             parcela=x.parcela,
             total_parcelas=x.total_parcelas,
             chave=chave,
