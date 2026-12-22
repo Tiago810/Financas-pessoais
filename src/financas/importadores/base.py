@@ -4,7 +4,7 @@ import csv
 import io
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 
 class ErroDeLeitura(Exception):
@@ -17,6 +17,8 @@ class Lancamento:
     descricao: str
     valor_centavos: int  # positivo entra, negativo sai
     documento: str = ""
+    parcela: int | None = None
+    total_parcelas: int | None = None
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,8 @@ class Extrato:
     lancamentos: list[Lancamento]
     # Soma que o próprio arquivo declara. None: ele não traz essa informação.
     total_declarado: int | None = None
+    # AAAA-MM. None: cada lançamento pertence ao mês da própria data.
+    mes_referencia: str | None = None
 
     @property
     def total_lido(self) -> int:
@@ -67,3 +71,25 @@ def converter_linhas[T](linhas: Iterator[tuple[int, Linha]], converter: Callable
         if item is not None:
             resultado.append(item)
     return resultado
+
+
+# Uma compra pode ser lançada com data um pouco posterior ao fechamento.
+TOLERANCIA = timedelta(days=5)
+
+
+def deduzir_data(dia: int, mes: int, fechamento: date, parcela: int = 1) -> date:
+    """As faturas trazem a data sem o ano: usa a mais recente que caiba na fatura.
+
+    A parcela 3 está na segunda fatura depois da compra, então procura dois meses antes.
+    """
+    limite = fechamento + TOLERANCIA
+    meses = limite.year * 12 + limite.month - 1 - (parcela - 1)
+    ano_limite, mes_limite = divmod(meses, 12)
+    for ano in range(ano_limite, ano_limite - 9, -1):  # 9: 29/02 pode levar até 8 anos para se repetir
+        try:
+            data = date(ano, mes, dia)
+        except ValueError:
+            continue  # 29/02 em ano comum
+        if (data.year, data.month - 1, data.day) <= (ano_limite, mes_limite, limite.day):
+            return data
+    raise ValueError(f"data inválida: {dia:02}/{mes:02}")

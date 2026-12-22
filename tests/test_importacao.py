@@ -52,7 +52,7 @@ def recorte(tmp_path, nome, linhas):
     ],
 )
 def test_define_o_tipo(descricao, centavos, tipo):
-    assert definir_tipo(descricao, centavos) == tipo
+    assert definir_tipo("bb_conta", descricao, centavos) == tipo
 
 
 # --- Duplicatas ---

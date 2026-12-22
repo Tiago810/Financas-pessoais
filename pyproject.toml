@@ -4,13 +4,18 @@ version = "0.1.0"
 description = "Controle financeiro pessoal com importação de extratos e análise de dados"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pdfplumber>=0.11.11",
+]
 
 [project.scripts]
 financas = "financas.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "reportlab>=5.2.0",
+]
 
 [build-system]
 requires = ["hatchling"]

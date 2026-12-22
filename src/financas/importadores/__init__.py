@@ -3,28 +3,17 @@
 from pathlib import Path
 
 from financas.conversao import formatar_centavos
-from financas.importadores import bb_conta, mercado_pago_conta
+from financas.importadores import bb_cartao, bb_conta, mercado_pago_cartao, mercado_pago_conta
+from financas.importadores.arquivo import PedirSenha, ler_texto
 from financas.importadores.base import ErroDeLeitura, Extrato, Lancamento
 
-__all__ = ["ErroDeLeitura", "Extrato", "Lancamento", "decodificar", "ler_arquivo"]
+__all__ = ["ErroDeLeitura", "Extrato", "Lancamento", "PedirSenha", "ler_arquivo", "ler_texto"]
 
-IMPORTADORES = (mercado_pago_conta, bb_conta)
-
-
-def decodificar(conteudo: bytes) -> tuple[str, str]:
-    """Devolve (texto, codificação). O BB usa Windows-1252; o Mercado Pago, UTF-8."""
-    if conteudo.startswith(b"%PDF"):
-        raise ErroDeLeitura("PDF ainda não é aceito; exporte em CSV")
-    for codificacao, nome in (("utf-8-sig", "UTF-8"), ("cp1252", "Windows-1252")):
-        try:
-            return conteudo.decode(codificacao), nome
-        except UnicodeDecodeError:
-            continue
-    raise ErroDeLeitura("formato não reconhecido: o arquivo não parece ser texto")
+IMPORTADORES = (mercado_pago_conta, bb_conta, mercado_pago_cartao, bb_cartao)
 
 
-def ler_arquivo(caminho: Path) -> Extrato:
-    texto, _ = decodificar(caminho.read_bytes())
+def ler_arquivo(caminho: Path, pedir_senha: PedirSenha | None = None) -> Extrato:
+    texto, _ = ler_texto(caminho, pedir_senha)
     for importador in IMPORTADORES:
         if importador.reconhece(texto):
             extrato = importador.ler(texto)
@@ -35,7 +24,7 @@ def ler_arquivo(caminho: Path) -> Extrato:
         raise ErroDeLeitura("nenhum lançamento encontrado")
     if extrato.total_declarado is not None and not extrato.conferido:
         raise ErroDeLeitura(
-            f"a soma não confere: os saldos indicam {formatar_centavos(extrato.total_declarado)}, "
-            f"mas os lançamentos somam {formatar_centavos(extrato.total_lido)}"
+            f"a soma não confere: o arquivo declara {formatar_centavos(extrato.total_declarado)}, "
+            f"mas os lançamentos lidos somam {formatar_centavos(extrato.total_lido)}"
         )
     return extrato

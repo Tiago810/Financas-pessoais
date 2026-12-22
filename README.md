@@ -8,7 +8,7 @@ Comecei este projeto para praticar programação sem usar IA. Agora ele também 
 
 - Registrar, alterar e excluir receitas e despesas por mês
 - Exibir o balanço do mês
-- Importar extratos em CSV da conta do Banco do Brasil e do Mercado Pago, sem duplicar
+- Importar extratos em CSV (conta) e faturas em PDF (cartão) do Banco do Brasil e do Mercado Pago, sem duplicar
 - Separar transferências entre contas próprias e pagamentos de fatura, que não são gastos
 - Guardar os dados em um banco SQLite local
 
@@ -51,23 +51,25 @@ $env:FINANCAS_PASTA = "$env:TEMP\financas-teste"
 uv run financas
 ```
 
-## Importar extratos
+## Importar extratos e faturas
 
 ```bash
-uv run financas importar extrato.csv
+uv run financas importar extrato.csv fatura.pdf
 ```
 
-Dá para passar vários arquivos de uma vez. O app mostra um resumo e só grava depois da sua confirmação. Para experimentar, use os extratos fictícios de `exemplos/`.
+Dá para passar vários arquivos de uma vez. O app mostra um resumo e só grava depois da sua confirmação. Para experimentar, use os arquivos fictícios de `exemplos/`.
+
+Se o PDF tiver senha, o app pergunta e não a guarda. As compras do cartão entram no mês de vencimento da fatura.
 
 Se o arquivo não for reconhecido, veja a estrutura dele:
 
 ```bash
-uv run financas inspecionar extrato.csv
+uv run financas inspecionar arquivo
 ```
 
 Esse comando troca letras por `X` e números por `9`. Confira a saída antes de compartilhar.
 
-> Os formatos ainda não foram validados com extratos reais. As faturas dos cartões em PDF são a próxima parte; até lá, compras no cartão não aparecem no balanço.
+> Os formatos ainda não foram validados com arquivos reais. Se a soma não bater com o total declarado, o app recusa o arquivo.
 
 ## Testes
 
@@ -98,7 +100,7 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 1. ~~Ambiente, testes e documentação~~
 2. ~~Corrigir os erros conhecidos~~
 3. ~~Reorganizar o código e o banco de dados~~
-4. Importar extratos e faturas do Banco do Brasil e do Mercado Pago
+4. ~~Importar extratos e faturas do Banco do Brasil e do Mercado Pago~~ (falta validar com arquivos reais)
 5. Categorias e análise exploratória
 6. Machine learning para sugerir categorias
 
