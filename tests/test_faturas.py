@@ -180,6 +180,50 @@ def test_inspecionar_fatura_mostra_os_titulos():
     assert "99/99 XXXXXXX XXXXXXX Parcela 99 de 99 R$ 99,99" in mp
 
 
+def test_inspecionar_pdf_mantem_a_ordem_e_as_repeticoes(tmp_path):
+    """A ordem das seções importa: um mesmo formato pode aparecer em várias."""
+    linhas = [
+        [(40, "Movimentações na fatura")],
+        [(40, "02/11 LOJA UM R$ 40,00")],
+        [(40, "03/11 LOJA SEIS R$ 41,00")],
+        [(40, "03/11 LOJA DEZ R$ 42,00")],
+        [(40, "Total R$ 99,00")],
+        [(40, "Cartão Visa [************1234]")],
+        [(40, "Total R$ 98,00")],
+    ]
+    saida = inspecionar(gerar(tmp_path / "x.pdf", [linhas])).split(":\n", 3)[-1]
+    assert saida.splitlines() == [
+        "Movimentações na fatura",
+        "99/99 XXXX XX R$ 99,99",
+        "99/99 XXXX XXXX R$ 99,99",
+        "99/99 XXXX XXX R$ 99,99",
+        "Total R$ 99,99",
+        "Cartão Visa [************9999]",
+        "Total R$ 99,99",
+    ]
+
+
+def test_inspecionar_pdf_resume_textos_corridos_e_repeticoes_seguidas(tmp_path):
+    linhas = [[(40, t)] for t in (
+        "O valor total pode mudar", "conforme o contrato",
+        "02/11 LOJA UM R$ 40,00", "03/11 LOJA UM R$ 41,00",
+    )]
+    saida = inspecionar(gerar(tmp_path / "x.pdf", [linhas]))
+    assert "(2 linhas de texto corrido)" in saida
+    assert "99/99 XXXX XX R$ 99,99  (2 vezes)" in saida
+
+
+def test_inspecionar_pdf_nao_corta_faturas_longas(tmp_path):
+    linhas = [[(40, f"02/11 {'A' * n} R$ 40,00")] for n in range(1, 81)]
+    saida = inspecionar(gerar(tmp_path / "x.pdf", [linhas[:40], linhas[40:], [[(40, "Lançamentos futuros")]]]))
+    assert "Lançamentos futuros" in saida
+
+
+@pytest.mark.parametrize("titulo", ["IOF do rotativo", "Juros de mora", "Multa por atraso", "Saldo inicial"])
+def test_inspecionar_mostra_encargos_e_saldos(tmp_path, titulo):
+    assert titulo in inspecionar(gerar(tmp_path / "x.pdf", [[[(40, f"02/11 {titulo} R$ 1,00")]]]))
+
+
 def test_inspecionar_pdf_com_senha(tmp_path):
     caminho = gerar(tmp_path / "x.pdf", MP, senha="12345")
     assert "Movimentações na fatura" in inspecionar(caminho, pedir_senha=lambda _: "12345")

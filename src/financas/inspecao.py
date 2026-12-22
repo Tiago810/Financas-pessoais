@@ -1,29 +1,38 @@
 """Mostra a estrutura de um arquivo sem revelar os dados, para ajustar os importadores."""
 
 import re
+from itertools import groupby
 from pathlib import Path
 
 from financas.conversao import simplificar
 from financas.importadores import PedirSenha, ler_texto
 
-MAXIMO_DE_FORMATOS = 60
-
 # Textos que são do banco, não da pessoa. Só eles aparecem como estão.
 CAMPOS_CSV = {
-    "data", "lancamento", "detalhes", "no documento", "valor", "tipo lancamento", "saldo",
+    "data", "lancamento", "detalhes", "n° documento", "valor", "tipo lancamento", "saldo",
     "saldo anterior", "saldo do dia", "s a l d o", "entrada", "saida",
     "settlement", "refund", "payout", "withdrawal", "available_money", "bank_transfer",
 }
 NOME_DE_COLUNA = re.compile(r"[A-Z]+(_[A-Z]+)+")  # RELEASE_DATE
-TRECHOS_PDF = re.compile(
-    r"R\$|\b(?:"
-    r"Ourocard|Banco do Brasil|Mercado Pago|Lançamentos nesta fatura|Fatura fechada em|Total da Fatura|"
-    r"SALDO FATURA ANTERIOR|Compras parceladas|Outros lançamentos|Pagamentos/Créditos|Descrição|País|"
-    r"Fechamento da fatura|Vence em|Vencimento|Movimentações na fatura|Detalhes de consumo|Total a pagar|"
-    r"Lançamentos futuros|Pagamento da fatura|Estorno|Linha Digitável|"
-    r"Parcela(?= \d)|(?<=\d )de(?= \d)|(?:TIT-)?PARC(?= ?\d)|PGTO|BR(?= R\$)|Total|Data|Valor"
-    r")(?!\w)",
-    re.IGNORECASE,
+
+TITULOS = (
+    # Banco do Brasil
+    r"Lançamentos nesta fatura|Fatura fechada em|Saldo fatura anterior|Compras parceladas|Outros lançamentos|"
+    r"Pagamentos/Créditos|Compras nacionais|Compras internacionais|Compras à vista|Encargos|Subtotal|"
+    # Mercado Pago
+    r"Fechamento da fatura|Emitid[ao] em|Movimentações na fatura|Detalhes de consumo|Consumos de|"
+    r"Tarifas e encargos|Multas? por atraso|Juros de mora|Juros do rotativo|IOF d[eo] rotativo|IOF|"
+    r"Lançamentos futuros|Pagamento da fatura|Estorno|Crédito|Cartão Visa|Cartão Mastercard|"
+    r"Pagamentos e créditos devolvidos|Compra internacional|Linha Digitável|"
+    r"Saldo inicial|Saldo final|Entradas|Sa[ií]das|Per[ií]odo|Detalhe dos movimentos|ID da operação|"
+    # Os dois
+    r"Total da fatura(?: de)?|Total a pagar|Vence em|Vencimento|Parcela(?= \d)|(?:TIT-)?PARC(?= ?\d)|PGTO|SALDO"
+)
+PALAVRAS = r"Ourocard|Banco do Brasil|Mercado Pago|Descrição|País|(?<=\d )de(?= \d)|BR(?= R\$)|Total|Data|Valor"
+TRECHOS_PDF = re.compile(rf"R\$|\b(?:{TITULOS}|{PALAVRAS})(?!\w)", re.IGNORECASE)
+# Linhas que interessam: têm título, valor ou data. O resto é texto corrido, como avisos legais.
+LINHA_UTIL = re.compile(
+    rf"R\$|\d{{2}}[/-]\d{{2}}|\b(?:{TITULOS})(?!\w)|^Total\b|^Data\b|\*{{4}}", re.IGNORECASE
 )
 
 
@@ -32,20 +41,26 @@ def inspecionar(caminho: Path, pedir_senha: PedirSenha | None = None) -> str:
     linhas = texto.splitlines()
     partes = [f"Formato: {formato}", f"Linhas: {len(linhas)}"]
     if formato == "PDF":
-        escondidas = [_esconder_linha_pdf(linha) for linha in linhas]
+        conteudo = _resumir_pdf(linhas)
     else:
         separador = max(";,\t", key=texto.count)
         partes.append(f"Separador: {separador!r}")
-        escondidas = [separador.join(map(_esconder_campo, linha.split(separador))) for linha in linhas]
-    formatos = list(dict.fromkeys(escondidas))
-    partes += [
-        "",
-        "Conteúdo (letras viram X, números viram 9, linhas de mesmo formato aparecem uma vez):",
-        *formatos[:MAXIMO_DE_FORMATOS],
-    ]
-    if len(formatos) > MAXIMO_DE_FORMATOS:
-        partes.append(f"... e mais {len(formatos) - MAXIMO_DE_FORMATOS} formatos")
-    return "\n".join(partes)
+        # Num CSV todas as linhas seguem o mesmo modelo: basta uma de cada formato.
+        conteudo = dict.fromkeys(separador.join(map(_esconder_campo, x.split(separador))) for x in linhas)
+    return "\n".join([*partes, "", "Conteúdo (letras viram X, números viram 9):", *conteudo])
+
+
+def _resumir_pdf(linhas: list[str]) -> list[str]:
+    """Mantém a ordem, que mostra as seções, e agrupa só as repetições seguidas."""
+    resumo = []
+    formatos = (_esconder_linha_pdf(x) if LINHA_UTIL.search(x) else None for x in linhas)
+    for formato, grupo in groupby(formatos):
+        vezes = len(list(grupo))
+        if formato is None:
+            resumo.append(f"({vezes} linhas de texto corrido)" if vezes > 1 else "(1 linha de texto corrido)")
+        else:
+            resumo.append(formato if vezes == 1 else f"{formato}  ({vezes} vezes)")
+    return resumo
 
 
 def _esconder(texto: str) -> str:
