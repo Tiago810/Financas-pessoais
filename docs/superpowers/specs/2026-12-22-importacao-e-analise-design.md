@@ -92,6 +92,8 @@ Financas-pessoais/
 │   ├── categorias.py           regras prontas e aprendizado com as escolhas
 │   ├── importacao.py           novas, repetidas e suspeitas
 │   ├── inspecao.py             estrutura do arquivo, sem os dados
+│   ├── analise.py, graficos.py  cálculos e gráficos da análise
+│   ├── demonstracao.py         dados fictícios para a análise
 │   └── importadores/           um arquivo por formato
 ├── exemplos/                   extratos fictícios
 ├── notebooks/                  análise e ML
@@ -104,7 +106,7 @@ Python 3.12+, `uv`, `pytest`, `pdfplumber` para PDF, Pandas para análise e `sci
 
 - Dados reais ficam em `FinancasPessoais/`, na pasta do usuário, **fora do repositório**.
 - O `.gitignore` bloqueia `.db`, `.csv`, `.pdf`, `.ofx` e `.xlsx`, exceto em `exemplos/`.
-- Notebooks são versionados sem resultados.
+- Notebooks são arquivos `.py` com células (`# %%`), que nunca guardam resultados. O `.gitignore` bloqueia `.ipynb`.
 - Caminhos com `pathlib` e codificação explícita. Testes no GitHub Actions em Windows; no macOS, rodam localmente antes de cada commit, porque faltam máquinas macOS no GitHub (dez/2026).
 - No Lenovo: clonar, `uv sync` e rodar. Os mesmos comandos nos dois sistemas.
 

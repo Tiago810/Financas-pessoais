@@ -1,7 +1,6 @@
 """Menus e perguntas no terminal. Não contém SQL nem regras de cálculo."""
 
 import argparse
-import os
 import sqlite3
 import sys
 from dataclasses import replace
@@ -271,12 +270,6 @@ def completar_categorias(conexao: sqlite3.Connection) -> None:
 
 # --- Programa ---
 
-def caminho_do_banco() -> Path:
-    """Fica fora do projeto, para dados reais nunca chegarem perto do Git."""
-    pasta = os.environ.get("FINANCAS_PASTA")
-    return (Path(pasta) if pasta else Path.home() / "FinancasPessoais") / "financas.db"
-
-
 def principal(argumentos: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="financas", description="Sem comando, abre o menu.")
     comandos = parser.add_subparsers(dest="comando", title="comandos")
@@ -294,7 +287,7 @@ def principal(argumentos: list[str] | None = None) -> None:
             sys.exit(f"Não foi possível ler {opcoes.arquivo}: {erro}")
         return
 
-    caminho = caminho_do_banco()
+    caminho = banco.caminho_padrao()
     try:
         conexao = banco.abrir(caminho)
     except (sqlite3.Error, OSError) as erro:

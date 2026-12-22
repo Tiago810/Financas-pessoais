@@ -11,6 +11,7 @@ Comecei este projeto para praticar programação sem usar IA. Agora ele também 
 - Importar extratos em CSV (conta) e faturas em PDF (cartão) do Banco do Brasil e do Mercado Pago, sem duplicar
 - Separar transferências entre contas próprias e pagamentos de fatura, que não são gastos
 - Categorizar gastos e receitas, aprendendo com as suas escolhas
+- Analisar evolução mensal, categorias, estabelecimentos e parcelas futuras
 - Guardar os dados em um banco SQLite local
 
 ## Como executar
@@ -84,6 +85,12 @@ uv run financas categorizar
 
 Ele pergunta uma vez por estabelecimento, do maior valor para o menor, e usa a resposta nos próximos lançamentos do mesmo lugar. Para corrigir uma categoria, use "Alterar" no menu.
 
+## Análise
+
+Abra `notebooks/analise.py` no VS Code, com a extensão Jupyter, e clique em **Run Cell** em cada bloco. Se ele pedir um kernel, escolha o Python da pasta `.venv`.
+
+Por padrão, a análise usa dados fictícios. Para usar os seus, troque `DEMONSTRACAO = True` por `False`. O arquivo é `.py`, e não `.ipynb`, para que os resultados nunca sejam gravados nele e acabem no Git.
+
 ## Testes
 
 ```bash
@@ -106,6 +113,9 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 | `conversao.py` | Transformar texto em centavos, datas e meses, e vice-versa |
 | `perguntas.py` | Perguntar no terminal até a resposta ser válida |
 | `categorias.py` | Regras de categoria e aprendizado com as suas escolhas |
+| `analise.py` | Cálculos da análise, em Pandas |
+| `graficos.py` | Gráficos da análise |
+| `demonstracao.py` | Gerar dados fictícios para a análise |
 | `importadores/` | Ler o arquivo de cada banco |
 | `importacao.py` | Separar o que é novo, repetido ou suspeito |
 | `inspecao.py` | Mostrar a estrutura de um arquivo sem revelar os dados |
@@ -116,7 +126,7 @@ A cada pull request, os testes também rodam no Windows pelo GitHub Actions. No 
 2. ~~Corrigir os erros conhecidos~~
 3. ~~Reorganizar o código e o banco de dados~~
 4. ~~Importar extratos e faturas do Banco do Brasil e do Mercado Pago~~
-5. Categorias e análise exploratória
+5. ~~Categorias e análise exploratória~~
 6. Machine learning para sugerir categorias
 
 Detalhes no [documento de design](docs/superpowers/specs/2026-12-22-importacao-e-analise-design.md).
